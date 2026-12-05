@@ -1,0 +1,149 @@
+package com.anjunar.jcommander.app
+
+import java.nio.file.{Files, Path}
+import java.util.concurrent.TimeUnit
+import scala.jdk.CollectionConverters.*
+import scala.util.{Try, Using}
+
+import org.scalatest.funsuite.AnyFunSuite
+
+import com.anjunar.jcommander.core.{DefaultJobManager, DefaultVfsChangeBus, JobState, MountManager, StreamOperationEngine}
+import com.anjunar.jcommander.domain.*
+import com.anjunar.jcommander.platform.portable.PortableTrashService
+import com.anjunar.jcommander.spi.{OperationControl, OperationEvent, VfsSession}
+import com.anjunar.jcommander.spi.testkit.{ManualAppThread, ScriptedInteraction}
+import com.anjunar.jcommander.vfs.local.LocalVfsProvider
+
+final class FileOperationsSpec extends AnyFunSuite:
+  private def withFiles(test: (Path, StreamOperationEngine) => Unit): Unit =
+    val directory = Files.createTempDirectory("jcommander-operations")
+    val provider = new LocalVfsProvider
+    val mounts = new MountManager:
+      override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
+        Using.resource(provider.open(root))(use)
+      override def close(): Unit = ()
+    try test(directory, new StreamOperationEngine(mounts, new PortableTrashService))
+    finally
+      Using.resource(Files.walk(directory)) { files =>
+        files.iterator().asScala.toVector.reverse.foreach(Files.deleteIfExists)
+      }
+
+  private def loc(path: Path): Location = Location.fromLocalPath(path)
+
+  private final class Control(answer: OperationQuestion => OperationDecision) extends OperationControl:
+    var stopped = false
+    override def isCancelled: Boolean = stopped
+    override def checkpoint(): Unit = check()
+    override def decide(question: OperationQuestion): OperationDecision = answer(question)
+
+  test("merge retains existing children, replaces approved files and supports a same-volume move"):
+    withFiles { (base, engine) =>
+      val source = Files.createDirectories(base.resolve("source").resolve("folder"))
+      val destination = Files.createDirectory(base.resolve("destination"))
+      val target = Files.createDirectory(destination.resolve("folder"))
+      Files.writeString(source.resolve("both.txt"), "new")
+      Files.writeString(source.resolve("source.txt"), "source")
+      Files.writeString(target.resolve("both.txt"), "old")
+      Files.writeString(target.resolve("keep.txt"), "keep")
+      val control = new Control({
+        case OperationQuestion.Conflict(_, _, incoming, _, _) =>
+          OperationDecision(if incoming.kind == EntryKind.Directory then OperationAction.Merge else OperationAction.Replace)
+        case other => fail(s"Unexpected operation question: $other")
+      })
+
+      engine.run(OperationRequest.Transfer(Vector(loc(source)), loc(destination), move = false), _ => (), control)
+      assert(Files.readString(target.resolve("both.txt")) == "new")
+      assert(Files.readString(target.resolve("source.txt")) == "source")
+      assert(Files.readString(target.resolve("keep.txt")) == "keep")
+
+      val moved = Files.createDirectory(base.resolve("moved"))
+      engine.run(OperationRequest.Transfer(Vector(loc(source)), loc(moved), move = true), _ => (), control)
+      assert(!Files.exists(source))
+      assert(Files.readString(moved.resolve("folder").resolve("both.txt")) == "new")
+    }
+
+  test("cancelling while writing a replacement leaves the old target and source intact"):
+    withFiles { (base, engine) =>
+      val source = Files.write(base.resolve("data.bin"), Array.fill[Byte](320000)(42))
+      val destination = Files.createDirectory(base.resolve("destination"))
+      val target = Files.writeString(destination.resolve(source.getFileName), "keep")
+      val control = new Control(_ => OperationDecision(OperationAction.Replace))
+
+      val stopped = intercept[VfsException] {
+        engine.run(OperationRequest.Transfer(Vector(loc(source)), loc(destination), move = false), {
+          case OperationEvent.Progress(progress) if progress.bytesDone > 0L => control.stopped = true
+          case _ => ()
+        }, control)
+      }
+      assert(stopped.error == VfsError.Cancelled)
+      assert(Files.size(source) == 320000)
+      assert(Files.readString(target) == "keep")
+      Using.resource(Files.list(destination)) { contents => assert(contents.count() == 1) }
+    }
+
+  test("a conflict decision applies to all similar entries in its job"):
+    withFiles { (base, engine) =>
+      val destination = Files.createDirectory(base.resolve("destination"))
+      val sources = Vector("a.txt", "b.txt").map { name =>
+        Files.writeString(destination.resolve(name), "old")
+        loc(Files.writeString(base.resolve(name), "new"))
+      }
+      val appThread = new ManualAppThread
+      val interaction = new ScriptedInteraction
+      val manager = new DefaultJobManager(appThread, interaction, new DefaultVfsChangeBus(appThread))
+      interaction.operationAnswers.enqueue(OperationDecision(OperationAction.Replace, DecisionScope.Similar))
+
+      try
+        manager.enqueue(OperationRequest.Transfer(sources, loc(destination), move = false), engine)
+        val job = manager.jobs(0)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while job.state.get.active && System.nanoTime() < deadline do
+          appThread.runAll()
+          if job.state.get.active then Thread.sleep(10)
+        assert(job.state.get == JobState.Finished)
+        assert(interaction.operationQuestions.size == 1)
+        assert(sources.forall(source => Files.readString(destination.resolve(source.name)) == "new"))
+      finally manager.close()
+    }
+
+  test("a transfer cannot copy a directory into its own subtree"):
+    withFiles { (base, engine) =>
+      val source = Files.createDirectory(base.resolve("source"))
+      val destination = Files.createDirectory(source.resolve("inside"))
+      val control = new Control({
+        case OperationQuestion.Failure(_, VfsError.WithinSource(_)) => OperationDecision(OperationAction.Skip)
+        case other => fail(s"Unexpected operation question: $other")
+      })
+      engine.run(OperationRequest.Transfer(Vector(loc(source)), loc(destination), move = false), _ => (), control)
+      Using.resource(Files.list(destination)) { contents => assert(contents.count() == 0) }
+    }
+
+  test("recursive deletion removes directory links as leaves"):
+    withFiles { (base, engine) =>
+      val outside = Files.createDirectory(base.resolve("outside"))
+      val original = Files.writeString(outside.resolve("keep.txt"), "keep")
+      val folder = Files.createDirectory(base.resolve("folder"))
+      val link = folder.resolve("link")
+      val symbolic = Try(Files.createSymbolicLink(link, outside)).isSuccess
+      assume(symbolic || createWindowsJunction(link, outside), "Directory links are unavailable")
+      val control = new Control(question => fail(s"Unexpected operation question: $question"))
+
+      try
+        engine.run(OperationRequest.Remove(Vector(loc(folder)), trash = false), _ => (), control)
+        assert(Files.readString(original) == "keep")
+        assert(!Files.exists(folder))
+      finally Files.deleteIfExists(link)
+    }
+
+  private def createWindowsJunction(link: Path, target: Path): Boolean =
+    if !System.getProperty("os.name").startsWith("Windows") then false
+    else
+      val process = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+        "New-Item -ItemType Junction -Path $env:JCOMMANDER_TEST_LINK -Target $env:JCOMMANDER_TEST_TARGET -ErrorAction Stop | Out-Null")
+      process.environment().put("JCOMMANDER_TEST_LINK", link.toString)
+      process.environment().put("JCOMMANDER_TEST_TARGET", target.toString)
+      val child = process.start()
+      if child.waitFor(5, TimeUnit.SECONDS) then child.exitValue() == 0
+      else
+        child.destroyForcibly()
+        false

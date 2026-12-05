@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "settings": {
+    "general": {
+      "locale": "de",
+      "theme": "system",
+      "restoreSession": true
+    },
+    "panels": {
+      "showHidden": false,
+      "foldersFirst": true
+    },
+    "operations": {
+      "useTrash": true,
+      "confirmDelete": true,
+      "confirmOverwrite": true
+    },
+    "platform": {
+      "mode": "auto",
+      "backends": {
+        "fileOperations": "win32"
+      }
+    },
+    "keymap": [
+      {
+        "key": "Ctrl+Shift+C",
+        "command": "path.copy",
+        "when": "panel"
+      }
+    ]
+  },
+  "session": {
+    "windows": [
+      {
+        "bounds": {
+          "x": 120,
+          "y": 80,
+          "width": 1320,
+          "height": 780,
+          "maximized": false
+        },
+        "layout": {
+          "kind": "split",
+          "orientation": "horizontal",
+          "ratio": 0.5,
+          "first": {
+            "kind": "panel",
+            "id": "left",
+            "active": 0,
+            "tabs": [
+              {
+                "kind": "sample-list",
+                "location": "file:///C:/Projekte",
+                "sort": {
+                  "key": "name",
+                  "descending": false
+                },
+                "cursor": "build.sbt"
+              }
+            ]
+          },
+          "second": {
+            "kind": "panel",
+            "id": "right",
+            "active": 0,
+            "tabs": [
+              {
+                "kind": "sample-list",
+                "location": "file:///C:/"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "activePanel": "left"
+  },
+  "favorites": [
+    {
+      "name": "Projekte",
+      "location": "file:///C:/Projekte"
+    }
+  ],
+  "remotes": [
+    {
+      "id": "nas",
+      "host": "nas.local",
+      "port": 22,
+      "user": "admin",
+      "auth": "key"
+    }
+  ],
+  "folderSorts": {
+    "file:///C:/Downloads": {
+      "key": "date",
+      "descending": true
+    }
+  },
+  "history": {
+    "directories": [ "file:///C:/Projekte" ],
+    "searchPatterns": [ "*.scala" ]
+  }
+}
