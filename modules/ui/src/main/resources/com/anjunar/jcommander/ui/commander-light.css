@@ -20,6 +20,15 @@
   -fx-selection-bar: #ead9bd;
   -fx-selection-bar-non-focused: #e2e6ef;
 }
+/* Controls under the mouse or pressed: the dark theme's greys would turn them black here. */
+.button:hover, .location-menu:hover, .choice-box:hover,
+.spinner > .increment-arrow-button:hover, .spinner > .decrement-arrow-button:hover { -fx-background-color: #dde1e9; }
+.button:armed { -fx-background-color: #d2d7e1; }
+.panel-tabs .tab:hover { -fx-background-color: #e8ebf1; }
+.panel-tabs .tab:selected { -fx-border-color: #9aa1ae; }
+.panel-footer { -fx-border-color: #dfe3ea transparent transparent transparent; }
+.scroll-bar .thumb { -fx-background-color: #c3c8d2; }
+.scroll-bar .thumb:hover { -fx-background-color: #a4abb8; }
 .files .column-header-background, .files .filler, .files .column-header {
   -fx-background-color: #f2f4f8;
   -fx-border-color: transparent transparent #d8dde8 transparent;
@@ -38,6 +47,8 @@
 .keycap, .search-button .keycap { -fx-text-fill: #7a5119; -fx-background-color: #ebe4d7; -fx-border-color: #c8b699; }
 #command-bar .modifier-chip:on { -fx-text-fill: #ffffff; }
 .target-chip { -fx-background-color: #f6ecdc; -fx-border-color: #dcc39c; }
+.trial-chip { -fx-background-color: #f8ead2; -fx-border-color: #e0c08e; }
+.trial-chip:hover { -fx-background-color: #f2dfbf; }
 .context-menu, .tooltip { -fx-background-color: #ffffff; -fx-border-color: #c6ccd9; }
 .list-cell:filled:selected { -fx-background-color: #ece3d4; }
 .glyph-outline, .glyph-stroke { -fx-stroke: #5f6675; }
@@ -53,3 +64,46 @@
 .root-row:current .usage-bar > .track { -fx-background-color: #ffffff; }
 .usage-bar > .bar { -fx-background-color: #7b8494; }
 .location-menu:showing { -fx-background-color: #e6e2da; -fx-border-color: #8f6328; }
+.segmented-bar > .segment:selected { -fx-background-color: #ece3d4; }
+.search-results .column-header-background, .search-results .filler, .search-results .column-header {
+  -fx-background-color: #f2f4f8;
+  -fx-border-color: transparent transparent #d8dde8 transparent;
+}
+.search-results .table-row-cell:filled:odd { -fx-background-color: #eff1f5; }
+.search-results .table-row-cell:filled:hover { -fx-background-color: #e9ecf2; }
+.search-results .table-row-cell:filled:selected {
+  -fx-background-color: -jc-brass, linear-gradient(to right, #f3e6d0, #f9f3e7);
+  -fx-background-insets: 0, 0 0 0 2;
+}
+.dialog-pane .button.primary { -fx-background-color: #b98444; -fx-border-color: #966626; -fx-text-fill: #ffffff; }
+.dialog-pane .button.primary:hover { -fx-background-color: #c99452; }
+
+.viewer-find:not-found { -fx-background-color: #fbe9e5; }
+.viewer-image { -fx-background-color: #dfe2e8; }
+.viewer-lines .table-row-cell:selected, .viewer-hex .table-row-cell:selected, .viewer-table .table-row-cell:selected,
+.viewer-structure .tree-cell:selected { -fx-background-color: #ead9bd; }
+.doc-inline-code, .doc-code .doc-run { -fx-fill: #6b4a1a; }
+.viewer-toolbar .toggle-button:hover { -fx-background-color: #e1e5ec; }
+.viewer-toolbar .toggle-button:selected { -fx-background-color: #ece3d4; }
+.text-field, .text-area { -fx-highlight-fill: #ead9bd; -fx-highlight-text-fill: #1b1e26; }
+.code-editor { -fx-highlight-fill: #ead9bd; }
+.code-editor .caret-line { -fx-fill: rgba(27, 30, 38, 0.045); }
+.code-editor .selection-highlight { -fx-fill: rgba(150, 102, 38, 0.22); }
+.code-keyword { -fx-fill: #8a4b0f; }
+.code-type { -fx-fill: #1d5e96; }
+.code-string { -fx-fill: #3c7a24; }
+.code-comment { -fx-fill: #7a8090; }
+.code-number { -fx-fill: #8a3fa3; }
+.code-tag { -fx-fill: #8a4b0f; }
+.code-attribute { -fx-fill: #086b55; }
+.code-annotation { -fx-fill: #8a6d0f; }
+.doc-link { -fx-fill: #1d5e96; }
+
+.folder-tree .tree-cell:hover, .brief-entry:hover, .thumbnail:hover { -fx-background-color: #eef1f7; }
+.folder-tree .tree-cell:selected, .brief-entry:cursor, .thumbnail:cursor { -fx-background-color: #e4e8f1; }
+.file-panel:active .folder-tree .tree-cell:selected, .file-panel:active .brief-entry:cursor {
+  -fx-background-color: -jc-brass, linear-gradient(to right, #f3e6d0, #f9f3e7);
+  -fx-background-insets: 0, 0 0 0 2;
+}
+.file-panel:active .thumbnail:cursor { -fx-background-color: #f6ecdc; -fx-border-color: #dcc39c; }
+.thumbnail-picture { -fx-background-color: #eef0f4; }

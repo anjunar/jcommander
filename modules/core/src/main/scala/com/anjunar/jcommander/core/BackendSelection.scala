@@ -93,3 +93,28 @@ class PlatformProducers(selector: BackendSelector):
   @ApplicationScoped
   def directoryWatcher(@Candidate candidates: Instance[DirectoryWatcher]): DirectoryWatcher =
     selector.choose("watch", candidates)
+
+  @Produces
+  @ApplicationScoped
+  def secretStore(@Candidate candidates: Instance[SecretStore]): SecretStore =
+    selector.choose("secrets", candidates)
+
+  @Produces
+  @ApplicationScoped
+  def iconService(@Candidate candidates: Instance[IconService]): IconService =
+    selector.choose("icons", candidates)
+
+  @Produces
+  @ApplicationScoped
+  def elevationService(@Candidate candidates: Instance[ElevationService]): ElevationService =
+    selector.choose("elevation", candidates)
+
+  @Produces
+  @ApplicationScoped
+  def windowIntegration(@Candidate candidates: Instance[WindowIntegration]): WindowIntegration =
+    selector.choose("window", candidates)
+
+  @Produces
+  @ApplicationScoped
+  def nativeFileClipboard(@Candidate candidates: Instance[NativeFileClipboard]): NativeFileClipboard =
+    selector.choose("clipboard", candidates)

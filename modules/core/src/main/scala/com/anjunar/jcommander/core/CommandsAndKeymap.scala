@@ -6,9 +6,10 @@ import scala.annotation.StaticAnnotation
 import scala.collection.mutable
 
 import com.anjunar.jcommander.domain.Location
-import com.anjunar.jcommander.state.{JsonAst, JsonValue, KeyBindingOverride, StateStore}
+import com.anjunar.jcommander.state.{KeyBindingOverride, StateStore}
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 import com.anjunar.scalaee.cdi.inject.Instance
+import com.anjunar.scalaee.json.Json
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
 import com.anjunar.scalaee.reflection.{Method, Parameter}
 import com.anjunar.scalaee.reflection.annotation.{notInherited, reflect}
@@ -25,7 +26,17 @@ final class target extends StaticAnnotation
 
 /** Marker trait for beans contributing `@Command` methods (§8.1). */
 @reflect
-trait CommandSet
+trait CommandSet:
+  /** Whether the command `id` of this set can run beyond what its parameters need, such as `edit.undo` only
+    * with something to undo; `None`: whenever its parameters are there.
+    */
+  def available(id: String): Option[ReadOnlyProperty[Boolean]] = None
+
+  /** Whether the command `id` has something to work on in the context now ([[Applicable]]); `None`: whenever it can
+    * run. Menus, buttons and the command palette follow it; a key runs the command regardless, so that it can say why
+    * it does nothing.
+    */
+  def applicable(id: String, workspace: Workspace): Option[ReadOnlyProperty[Boolean]] = None
 
 final case class KeymapEntry(
     key: String,
@@ -44,9 +55,13 @@ trait CommandRegistry:
   def execute(id: String): Boolean
   def executeTransfer(id: String, input: TransferInput): Boolean
 
+  /** The title of a command that is no `@Command` method (a tool's name); the UI titles the others. */
+  def dynamicTitle(id: String): Option[String] = None
+
 @ApplicationScoped
 class ReflectiveCommandRegistry(
     sets: Instance[CommandSet],
+    dynamics: Instance[DynamicCommands],
     workspace: Workspace
 ) extends CommandRegistry:
 
@@ -63,11 +78,24 @@ class ReflectiveCommandRegistry(
       val method: Method[Any],
       val params: Vector[ParamSpec]
   ):
+    private val availability: Option[ReadOnlyProperty[Boolean]] = bean match
+      case set: CommandSet => set.available(id)
+      case _               => None
+
+    private val applicability: Option[ReadOnlyProperty[Boolean]] = bean match
+      case set: CommandSet => set.applicable(id, workspace)
+      case _               => None
+
+    def available: Boolean = availability.forall(_.get)
+
+    def applicableNow: Boolean = applicability.forall(_.get)
+
     val enabledProp: ReadOnlyProperty[Boolean] =
-      if params.forall(_ == ParamSpec.WorkspaceRef) then Property(true)
+      if params.forall(_ == ParamSpec.WorkspaceRef) && applicability.isEmpty then availability.getOrElse(Property(true))
       else
         computed {
-          resolveArguments(workspace.activeView(), workspace.targetView()).isDefined
+          availability.forall(_()) && applicability.forall(_()) &&
+            resolveArguments(workspace.activeView(), workspace.targetView()).isDefined
         }
 
     def resolveArguments(
@@ -132,24 +160,34 @@ class ReflectiveCommandRegistry(
     else if p.isAnnotated[target] then ParamSpec.TargetCap(p.runtimeClass)
     else ParamSpec.ActiveCap(p.runtimeClass)
 
-  override def commandIds: Set[String] = commandsById.keySet
+  private lazy val dynamicSets: Vector[DynamicCommands] = dynamics.iterator.toVector
+
+  private def dynamic(id: String): Option[DynamicCommands] =
+    if commandsById.contains(id) then None else dynamicSets.find(_.handles(id))
+
+  override def commandIds: Set[String] = commandsById.keySet ++ dynamicSets.flatMap(_.ids)
+
+  override def dynamicTitle(id: String): Option[String] = dynamic(id).flatMap(_.title(id))
 
   override def enabled(id: String): ReadOnlyProperty[Boolean] =
-    commandsById.get(id).fold(disabledConst)(_.enabledProp)
+    commandsById.get(id).map(_.enabledProp).orElse(dynamic(id).map(_.enabled(id))).getOrElse(disabledConst)
 
   override def canExecuteNow(id: String): Boolean =
-    commandsById
-      .get(id)
-      .exists(_.resolveArguments(workspace.activeView.get, workspace.targetView.get).isDefined)
+    commandsById.get(id) match
+      case Some(bound) =>
+        bound.available && bound.applicableNow && bound.resolveArguments(workspace.activeView.get, workspace.targetView.get).isDefined
+      case None        => dynamic(id).exists(_.canExecuteNow(id))
 
   override def execute(id: String): Boolean =
-    commandsById.get(id).exists(invoke(_, None))
+    commandsById.get(id) match
+      case Some(bound) => invoke(bound, None)
+      case None        => dynamic(id).exists(_.execute(id))
 
   override def executeTransfer(id: String, input: TransferInput): Boolean =
     input.sources.nonEmpty && commandsById.get(id).filter(_.params.contains(ParamSpec.Transfer)).exists(invoke(_, Some(input)))
 
   private def invoke(bound: BoundCommand, transfer: Option[TransferInput]): Boolean =
-    bound.resolveArguments(workspace.activeView.get, workspace.targetView.get, transfer) match
+    (if bound.available then bound.resolveArguments(workspace.activeView.get, workspace.targetView.get, transfer) else None) match
       case None => false
       case Some(args) =>
         bound.method.invoke(bound.bean, args*)
@@ -181,8 +219,17 @@ class DefaultKeymap(stateStore: StateStore) extends Keymap:
         KeymapEntry(Keymap.normalizeKey(ov.key), ov.command, ov.when)
       }
       val overriddenSlots = overrides.map(e => (e.key, e.when)).toSet
-      val retained        = defaultEntries.filterNot(d => overriddenSlots.contains((d.key, d.when)))
-      overrides.toVector ++ retained
+      // A tool's own key works in the lists and panels, ahead of a default there with the same key.
+      val tools = stateStore.state.settings().tools().asSeq.iterator
+        .filter(_.key.trim.nonEmpty)
+        .map(tool => KeymapEntry(Keymap.normalizeKey(tool.key), Tools.commandId(tool), "panel"))
+        .filterNot(entry => overriddenSlots.contains((entry.key, entry.when)))
+        .toVector
+      val toolKeys = tools.map(_.key).toSet
+      val retained = defaultEntries.filterNot { d =>
+        overriddenSlots.contains((d.key, d.when)) || (toolKeys.contains(d.key) && Set("panel", "view:list").contains(d.when))
+      }
+      overrides.toVector ++ tools ++ retained
     }
 
   private val shortcutCache = mutable.HashMap.empty[String, ReadOnlyProperty[Option[String]]]
@@ -240,24 +287,21 @@ object Keymap:
     val text =
       try new String(stream.readAllBytes(), UTF_8)
       finally stream.close()
-    JsonAst.parse(text) match
-      case Right(JsonValue.JArr(items)) =>
+    def field(entry: Json.Obj, key: String): Option[String] = entry.get(key).collect { case Json.Str(s) => s }
+    Json.parse(text) match
+      case Json.Arr(items) =>
         items.flatMap {
-          case JsonValue.JObj(f) =>
+          case entry: Json.Obj =>
             for
-              k <- f.get("key").flatMap(_.asString)
-              c <- f.get("command").flatMap(_.asString)
-            yield KeymapEntry(
-              key = normalizeKey(k),
-              command = c,
-              when = f.get("when").flatMap(_.asString).getOrElse("panel")
-            )
+              k <- field(entry, "key")
+              c <- field(entry, "command")
+            yield KeymapEntry(key = normalizeKey(k), command = c, when = field(entry, "when").getOrElse("panel"))
           case _ => None
         }
       case other =>
         throw new IllegalStateException(s"Invalid keymap.default.json structure: $other")
 
-  /** Normalizes key specifications to match `scala-jfx` `KeyChord.format` ("Ctrl+Shift+F", "F5"). */
+  /** Normalizes key specifications to match `scala-ee-ui-javafx` `KeyChord.format` ("Ctrl+Shift+F", "F5"). */
   def normalizeKey(raw: String): String =
     if raw == null then ""
     else

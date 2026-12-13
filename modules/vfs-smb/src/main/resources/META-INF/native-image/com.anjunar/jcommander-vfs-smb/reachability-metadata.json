@@ -1,0 +1,37 @@
+{
+  "reflection": [
+    {
+      "type": "com.hierynomus.smbj.SMBClient",
+      "allDeclaredMethods": true,
+      "methods": [{ "name": "connectionClosed", "parameterTypes": ["com.hierynomus.smbj.event.ConnectionClosed"] }]
+    },
+    {
+      "type": "com.hierynomus.smbj.connection.Connection",
+      "allDeclaredMethods": true,
+      "methods": [{ "name": "sessionLogoff", "parameterTypes": ["com.hierynomus.smbj.event.SessionLoggedOff"] }]
+    },
+    {
+      "type": "com.hierynomus.smbj.session.Session",
+      "allDeclaredMethods": true,
+      "methods": [{ "name": "disconnectTree", "parameterTypes": ["com.hierynomus.smbj.event.TreeDisconnected"] }]
+    },
+    { "type": "com.hierynomus.smbj.common.Pooled", "allDeclaredMethods": true },
+    { "type": "com.hierynomus.protocol.transport.PacketReceiver", "allDeclaredMethods": true },
+    { "type": "java.io.Closeable", "allDeclaredMethods": true },
+    { "type": "java.lang.AutoCloseable", "allDeclaredMethods": true },
+    {
+      "type": "net.engio.mbassy.dispatch.ReflectiveHandlerInvocation",
+      "methods": [{ "name": "<init>", "parameterTypes": ["net.engio.mbassy.subscription.SubscriptionContext"] }]
+    },
+    {
+      "type": "com.hierynomus.smbj.auth.SpnegoAuthenticator$Factory",
+      "methods": [{ "name": "<init>", "parameterTypes": [] }]
+    },
+    { "type": "net.engio.mbassy.listener.Handler", "allDeclaredMethods": true },
+    { "type": "net.engio.mbassy.listener.Listener", "allDeclaredMethods": true },
+    { "type": "net.engio.mbassy.listener.Synchronized", "allDeclaredMethods": true },
+    { "type": "net.engio.mbassy.listener.Enveloped", "allDeclaredMethods": true },
+    { "type": "net.engio.mbassy.listener.IncludeFilters", "allDeclaredMethods": true },
+    { "type": "net.engio.mbassy.listener.Filter", "allDeclaredMethods": true }
+  ]
+}

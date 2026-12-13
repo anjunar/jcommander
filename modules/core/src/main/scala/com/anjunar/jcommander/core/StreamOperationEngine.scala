@@ -1,6 +1,7 @@
 package com.anjunar.jcommander.core
 
 import java.nio.ByteBuffer
+import java.time.Instant
 import java.util.UUID
 import scala.util.Using
 import scala.util.control.NonFatal
@@ -32,6 +33,8 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
   ):
     private given Cancel = control
     private var progress = OperationProgress()
+    // Synchronizing has decided beforehand: a file found at the target is replaced, a folder merged.
+    private var replaceFound = false
 
     private final case class Tree(location: Location, entry: Entry, children: Vector[Tree], complete: Boolean):
       val items: Long = 1L + children.map(_.items).sum
@@ -45,13 +48,17 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         val roots = scanRoots(sources)
         roots.foreach { tree =>
           val target = OperationRequest.child(directory, asName.getOrElse(tree.location.name))
-          transfer(tree, target, move)
+          // A folder merged into one found there does not stand whole at the target: no way back.
+          transferTo(tree, target, move).filter(dest => move && !dest.merge).foreach { dest =>
+            emit(OperationEvent.Relocated(tree.location, dest.location))
+          }
         }
       case OperationRequest.Rename(source, name) =>
         val parent = source.parent.getOrElse(throw VfsException(VfsError.Unsupported("rename root")))
         val target = OperationRequest.child(parent, name)
         val roots = scanRoots(Vector(source), recursive = false)
-        if source != target then roots.foreach(tree => rename(tree, target))
+        if source != target then
+          roots.foreach(tree => renameTo(tree, target).foreach(to => emit(OperationEvent.Relocated(source, to))))
       case OperationRequest.Create(directory, name, folder) =>
         val target = OperationRequest.child(directory, name)
         scanned(1L, 0L)
@@ -71,6 +78,50 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         roots.foreach { tree =>
           if useTrash then recycle(tree) else remove(tree)
         }
+      case OperationRequest.Sync(copies, removals, useTrash) =>
+        val wanted = copies.flatMap((from, to) => scan(from, recursive = true).map(_ -> to))
+        val doomed = removals.distinct.flatMap(scan(_, recursive = true))
+        scanned(
+          wanted.map(_._1.items).sum + doomed.map(_.items).sum + progress.skipped,
+          wanted.map(_._1.bytes).sum
+        )
+        replaceFound = true
+        wanted.foreach((tree, target) => transfer(tree, target, move = false))
+        doomed.foreach(tree => if useTrash then recycle(tree) else remove(tree))
+      case OperationRequest.Relocate(moves, _) =>
+        relocate(moves.filter((from, to) => from != to))
+      case OperationRequest.Restore(entries) =>
+        scanned(entries.size.toLong, 0L)
+        entries.foreach((location, since) => restore(location, since))
+
+    /** Renames to exact paths. A move onto the (case-insensitively) same path as an entry of the batch
+      * first goes to a temporary name in its folder, so `a`↔`b` and `a`→`A` work; when its last step
+      * fails, it goes back to where it was.
+      */
+    private def relocate(moves: Vector[(Location, Location)]): Unit =
+      def folded(location: Location) = location.toUri.toLowerCase(java.util.Locale.ROOT)
+      val sources = moves.map((from, _) => folded(from)).toSet
+      scanned(moves.size.toLong + progress.skipped, 0L)
+      val staged = moves.map { (from, to) =>
+        if !sources.contains(folded(to)) then Some((from, from, to))
+        else
+          val parked = from.parent.map(parent => OperationRequest.child(parent, s".jcommander-${UUID.randomUUID()}"))
+          parked.flatMap { temporary =>
+            recover(from)(session(from)(_.rename(from.path, temporary.path))).map(_ => (from, temporary, to))
+          }.orElse {
+            skipped(from, 1)
+            None
+          }
+      }
+      // Direct moves first: they free the names the parked ones go to.
+      val (direct, parked) = staged.flatten.partition((original, current, _) => original == current)
+      (direct ++ parked).foreach { (original, current, to) =>
+        val moved = scan(current, recursive = false).flatMap(tree => renameTo(tree, to))
+        moved.foreach(target => emit(OperationEvent.Relocated(original, target)))
+        if current != original then
+          if moved.isDefined then changed(original, ChangeKind.Deleted)
+          else recover(current)(session(current)(_.rename(current.path, original.path)))
+      }
 
     private def session[A](location: Location)(body: VfsSession => A): A =
       mounts.withSession(location.root)(body)
@@ -120,14 +171,18 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         existing match
           case None => return None
           case Some(None) => return Some(Destination(target))
+          case Some(Some(entry)) if replaceFound && tree.entry.kind == EntryKind.File && entry.kind == EntryKind.File =>
+            return Some(Destination(target, replace = true))
+          case Some(Some(entry)) if replaceFound && mergeAllowed && tree.entry.kind == EntryKind.Directory &&
+              entry.kind == EntryKind.Directory =>
+            return Some(Destination(target, merge = true))
           case Some(Some(entry)) =>
             val question = OperationQuestion.Conflict(source, target, tree.entry, entry, mergeAllowed)
             val answer = control.decide(question)
             answer.action match
               case Replace => return Some(Destination(target, replace = true))
               case ReplaceOlder =>
-                val newer = tree.entry.modified.exists(ts => entry.modified.exists(ts.isAfter))
-                return Option.when(newer)(Destination(target, replace = true))
+                return Option.when(tree.entry.newerThan(entry))(Destination(target, replace = true))
               case Merge => return Some(Destination(target, merge = true))
               case Rename if answer.name.exists(_ != target.name) =>
                 target = OperationRequest.child(target.parent.get, answer.name.get)
@@ -147,6 +202,10 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         }
 
     private def transfer(tree: Tree, target: Location, move: Boolean): Boolean =
+      transferTo(tree, target, move).isDefined
+
+    /** Copies or moves the entry of `tree` to `target`: where it went, `None` when it was skipped in whole or in part. */
+    private def transferTo(tree: Tree, target: Location, move: Boolean): Option[Destination] =
       destination(tree, target) match
         case Some(dest) =>
           val source = tree.location
@@ -155,7 +214,7 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
             if fastMove then
               recover(source)(moveOnDevice(source, dest.location))
             else Some(false)
-          moved match
+          val done = moved match
             case Some(true) =>
               changed(source, ChangeKind.Deleted)
               changed(dest.location, ChangeKind.Created)
@@ -164,7 +223,10 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
             case Some(false) if tree.entry.kind == EntryKind.Directory => copyDirectory(tree, dest, move)
             case Some(false) => copyLeaf(tree, dest, move)
             case None => skipped(source, tree.items)
-        case None => skipped(tree.location, tree.items)
+          Option.when(done)(dest)
+        case None =>
+          skipped(tree.location, tree.items)
+          None
 
     private def moveOnDevice(source: Location, target: Location): Boolean =
       session(source) { provider =>
@@ -181,7 +243,8 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
           case None => provider.tryMove(source.path, target.path)
       }
 
-    private def rename(tree: Tree, target: Location): Unit =
+    /** Renames the entry of `tree` to `target` (or the name chosen instead): where it went, `None` when it was skipped. */
+    private def renameTo(tree: Tree, target: Location): Option[Location] =
       val source = tree.location
       destination(tree, target, mergeAllowed = false) match
         case Some(to) if recover(source) {
@@ -193,7 +256,10 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
           changed(source, ChangeKind.Deleted)
           changed(to.location, if to.replace then ChangeKind.Modified else ChangeKind.Created)
           completed(to.location)
-        case _ => skipped(source, 1)
+          Some(to.location)
+        case _ =>
+          skipped(source, 1)
+          None
 
     private def copyDirectory(tree: Tree, dest: Destination, move: Boolean): Boolean =
       val target = dest.location
@@ -306,18 +372,34 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
 
     private def recycle(tree: Tree): Unit =
       val location = tree.location
+      var at = Instant.now()
       if tree.complete && recover(location) {
           session(location) { provider =>
             provider.operationPath(location.path)
             val local = provider.localPath(location.path)
               .getOrElse(throw VfsException(VfsError.Unsupported("trash")))
+            at = Instant.now()
             trash.moveToTrash(local)
           }
         }.isDefined
       then
         changed(location, ChangeKind.Deleted)
+        emit(OperationEvent.Trashed(location, at))
         completed(location, tree.items, tree.bytes)
       else skipped(location, tree.items)
+
+    /** Takes `location` back out of the trash: the newest entry of it trashed at `since` or later. */
+    private def restore(location: Location, since: Instant): Unit =
+      val restored = recover(location) {
+        session(location) { provider =>
+          val local = provider.localPath(location.path).getOrElse(throw VfsException(VfsError.Unsupported("trash")))
+          if !trash.restore(local, since) then throw VfsException(VfsError.NotFound(location.displayString))
+        }
+      }
+      if restored.isDefined then
+        changed(location, ChangeKind.Created)
+        completed(location)
+      else skipped(location, 1)
 
     private def remove(tree: Tree): Boolean =
       var all = tree.complete

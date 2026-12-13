@@ -29,16 +29,28 @@ final case class EntryAttributes(
       b.toString
     }
 
-/** Metadata of a single file-system object (§4.1). */
+/** Metadata of a single file-system object (§4.1).
+  *
+  * @param origin real location of an entry listed by a virtual provider such as search results
+  *               (§4.4); views address the entry there, so every command acts on the real object.
+  */
 final case class Entry(
     name: String,
     kind: EntryKind,
     size: Option[Long],
     modified: Option[Instant],
     attributes: EntryAttributes = EntryAttributes(),
-    linkTarget: Option[String] = None
+    linkTarget: Option[String] = None,
+    origin: Option[Location] = None
 ):
   def isDirectory: Boolean = attributes.isDirectoryLike(kind)
+
+  /** Whether this entry was changed later than `other`, compared to the whole second:
+    * SFTP and many file systems keep no fractions, so a copy is not "newer" than its source. */
+  def newerThan(other: Entry): Boolean =
+    (modified, other.modified) match
+      case (Some(a), Some(b)) => a.getEpochSecond > b.getEpochSecond
+      case _                  => false
 
   def extension: String =
     if isDirectory then ""

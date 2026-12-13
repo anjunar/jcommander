@@ -13,14 +13,14 @@ import javafx.application.Platform
 import javafx.event.{ActionEvent, Event, EventHandler}
 import javafx.geometry.Point2D
 import javafx.scene.Node
-import javafx.scene.control.{Button, ButtonType, DialogPane, Label, TableRow, TableView, TabPane, TextField}
+import javafx.scene.control.{Button, ButtonBar, ButtonType, ComboBox, DialogPane, Label, TableRow, TableView, TabPane, TextField}
 import javafx.scene.input.{DragEvent, KeyCode, KeyEvent, MouseButton, MouseEvent}
 import javafx.scene.robot.Robot
 import javafx.stage.Stage
 import org.scalatest.funsuite.AnyFunSuite
 
-import com.anjunar.jcommander.domain.Location
-import com.anjunar.jcommander.presentation.FileRow
+import com.anjunar.jcommander.domain.{Checksums, Location}
+import com.anjunar.jcommander.presentation.{ChecksumRow, FileRow}
 
 final class CommanderStartupSpec extends AnyFunSuite:
   private def onFx[A](body: => A): A =
@@ -64,13 +64,16 @@ final class CommanderStartupSpec extends AnyFunSuite:
         case window: Stage if window.isShowing && window.getTitle == "JCommander" => window
       }
 
-    def press(target: Node, code: KeyCode, ctrl: Boolean = false): Unit =
-      Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, ctrl, false, false))
+    def press(target: Node, code: KeyCode, ctrl: Boolean = false, shift: Boolean = false): Unit =
+      Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, ctrl, false, false))
 
     def select(path: Path): TableView[FileRow] =
       val location = Location.fromLocalPath(path)
       val candidates = tables(stage.get).filter(_.getItems.asScala.exists(_.item.location == location))
-      val table = candidates.find(_.isVisible).getOrElse(candidates.head)
+      // A list in a tab that is not selected is visible itself but sits in hidden tab content, and the
+      // focus cannot go there; Ctrl+T leaves the left folder in two tabs.
+      def shown(node: Node): Boolean = Iterator.iterate(node)(_.getParent).takeWhile(_ != null).forall(_.isVisible)
+      val table = candidates.find(shown).getOrElse(candidates.head)
       table.requestFocus()
       table.getSelectionModel.select(table.getItems.asScala.indexWhere(_.item.location == location))
       table
@@ -190,6 +193,198 @@ final class CommanderStartupSpec extends AnyFunSuite:
       assert(Files.readString(renamed) == "external change")
       assert(!Files.exists(external))
 
+      // Num+ marks by pattern and Num− unmarks; the character the key types afterwards changes
+      // nothing, so Num * inverts once.
+      def answerPattern(pattern: String): Unit = Platform.runLater { () =>
+        val prompt = javafx.stage.Window.getWindows.asScala.iterator
+          .filter(_.isShowing)
+          .map(_.getScene.getRoot)
+          .collectFirst { case dialog: DialogPane => dialog }
+          .get
+        prompt.lookup(".combo-box").asInstanceOf[ComboBox[?]].getEditor.setText(pattern)
+        val ok = prompt.getButtonTypes.asScala.find(_.getButtonData == ButtonBar.ButtonData.OK_DONE).get
+        prompt.lookupButton(ok).asInstanceOf[Button].fire()
+      }
+      def typed(target: Node, character: String): Unit =
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_TYPED, character, "", KeyCode.UNDEFINED, false, false, false, false))
+      def marked(table: TableView[FileRow]): Set[String] = table.getItems.asScala.filter(_.marked).map(_.name).toSet
+      onFx {
+        val table = select(renamed)
+        answerPattern("*.txt | list*")
+        press(table, KeyCode.ADD)
+        typed(table, "+")
+        assert(marked(table) == Set("renamed.txt"))
+        press(table, KeyCode.MULTIPLY)
+        typed(table, "*")
+        assert(marked(table) == Set("drop-here", "listed.txt"))
+        answerPattern("*/")
+        press(table, KeyCode.SUBTRACT)
+        typed(table, "-")
+        assert(marked(table) == Set("listed.txt"))
+        answerPattern("*")
+        press(table, KeyCode.SUBTRACT)
+        assert(marked(table).isEmpty)
+      }
+
+      // Ctrl+Shift+P opens the command palette over the window; Enter runs the best match.
+      def palette: Option[javafx.scene.Parent] = javafx.stage.Window.getWindows.asScala.iterator
+        .filter(window => window.isShowing && window.isInstanceOf[javafx.stage.PopupWindow])
+        .map(_.getScene.getRoot.lookup(".command-palette"))
+        .collectFirst { case node: javafx.scene.Parent => node }
+      def tabCount: Int = stage.get.getScene.getRoot.lookupAll(".panel-tabs").asScala.toVector.collect { case tabs: TabPane => tabs.getTabs.size }.sum
+      val tabsBefore = onFx(tabCount)
+      onFx(press(select(renamed), KeyCode.P, ctrl = true, shift = true))
+      awaitFx("Ctrl+Shift+P did not open the command palette")(palette.isDefined)
+      onFx {
+        val field = palette.get.lookup(".palette-field").asInstanceOf[TextField]
+        field.setText("tab.new")
+        press(field, KeyCode.ENTER)
+      }
+      awaitFx("The command palette did not run the chosen command")(palette.isEmpty && tabCount == tabsBefore + 1)
+
+      // Ctrl+Shift+D compares the file under the cursor with the one of the same name in the other panel.
+      def diffDialog: Option[DialogPane] = javafx.stage.Window.getWindows.asScala.iterator
+        .filter(_.isShowing)
+        .map(_.getScene.getRoot)
+        .collectFirst { case pane: DialogPane if pane.getStyleClass.contains("diff-dialog") => pane }
+      def diffStatus: String = diffDialog.flatMap(pane => Option(pane.lookup(".diff-status"))).collect { case label: Label => label.getText }.getOrElse("")
+      // The tab the palette opened lists the right folder in the background; the copy has to be there.
+      awaitFx("The new tab did not list the right folder") {
+        tables(stage.get).count(_.getItems.asScala.exists(_.item.location == Location.fromLocalPath(copy))) >= 2
+      }
+      // A key reaches the panel whose list has the keyboard focus; after the palette the window may
+      // get it back a moment later.
+      def focusList(path: Path): TableView[FileRow] =
+        val table = onFx {
+          stage.get.requestFocus()
+          select(path)
+        }
+        def owner: String = Option(stage.get.getScene.getFocusOwner) match
+          case Some(other: TableView[?]) =>
+            val names = other.getItems.asScala.collect { case row: FileRow => row.name }.take(4).mkString(", ")
+            s"the list with $names, same list: ${other eq table}, visible: ${other.isVisible}, in window: ${other.getScene eq stage.get.getScene}"
+          case other => other.map(_.getClass.getSimpleName).getOrElse("nothing")
+        awaitFx(
+          s"The list with ${path.getFileName} did not get the keyboard focus " +
+            s"(window in the foreground: ${onFx(stage.get.isFocused)}, focus owner: ${onFx(owner)}, " +
+            s"candidates: ${onFx(tables(stage.get).count(_.getItems.asScala.exists(_.item.location == Location.fromLocalPath(path))))})"
+        )(table.isFocused)
+        table
+      val leftList = focusList(file)
+      onFx(press(leftList, KeyCode.D, ctrl = true, shift = true))
+      def statusLine: String = Option(stage.get.getScene.getRoot.lookup("#status-line")).collect { case label: Label => label.getText }.getOrElse("")
+      awaitFx(s"Ctrl+Shift+D did not compare the two files (status line: ${onFx(statusLine)}, window: ${onFx(diffStatus)})") {
+        diffDialog.exists(_.lookup(".diff-list").asInstanceOf[javafx.scene.control.ListView[?]].getItems.size == 1) &&
+          diffStatus.nonEmpty && !diffStatus.contains("…")
+      }
+      onFx {
+        val pane = diffDialog.get
+        pane.lookupButton(pane.getButtonTypes.get(0)).asInstanceOf[Button].fire()
+      }
+      awaitFx("The comparison window did not close")(diffDialog.isEmpty)
+
+      // "Checksums" from the command palette hashes the file under the cursor with SHA-256.
+      def checksumDialog: Option[DialogPane] = javafx.stage.Window.getWindows.asScala.iterator
+        .filter(_.isShowing)
+        .map(_.getScene.getRoot)
+        .collectFirst { case pane: DialogPane if pane.getStyleClass.contains("checksum-dialog") => pane }
+      val fileHash = Checksums.hex(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)))
+      val fileList = focusList(file)
+      onFx(press(fileList, KeyCode.P, ctrl = true, shift = true))
+      awaitFx("Ctrl+Shift+P did not open the command palette again")(palette.isDefined)
+      onFx {
+        val field = palette.get.lookup(".palette-field").asInstanceOf[TextField]
+        field.setText("file.checksum")
+        press(field, KeyCode.ENTER)
+      }
+      awaitFx("The checksum dialog did not hash the file") {
+        checksumDialog.exists(
+          _.lookup(".checksum-results").asInstanceOf[TableView[?]].getItems.asScala
+            .collect { case row: ChecksumRow => row }
+            .exists(row => row.name == file.getFileName.toString && row.hex.contains(fileHash))
+        )
+      }
+      onFx {
+        val pane  = checksumDialog.get
+        val close = pane.getButtonTypes.asScala.find(_.getButtonData == ButtonBar.ButtonData.CANCEL_CLOSE).get
+        pane.lookupButton(close).asInstanceOf[Button].fire()
+      }
+      awaitFx("The checksum dialog did not close")(checksumDialog.isEmpty)
+
+      // "Run tool …" without any tool yet opens "Own tools …"; a saved tool is then offered to run.
+      def toolDialog: Option[DialogPane] = javafx.stage.Window.getWindows.asScala.iterator
+        .filter(_.isShowing)
+        .map(_.getScene.getRoot)
+        .collectFirst { case pane: DialogPane if pane.getStyleClass.contains("tool-dialog") => pane }
+      def runFromPalette(command: String): Unit =
+        val list = focusList(file)
+        onFx(press(list, KeyCode.P, ctrl = true, shift = true))
+        awaitFx(s"Ctrl+Shift+P did not open the command palette for $command")(palette.isDefined)
+        // The tool dialog waits for its answer; the key goes in without waiting for it.
+        Platform.runLater { () =>
+          val field = palette.get.lookup(".palette-field").asInstanceOf[TextField]
+          field.setText(command)
+          press(field, KeyCode.ENTER)
+        }
+      runFromPalette("tool.run")
+      awaitFx("Run tool did not open the dialog of the own tools")(toolDialog.isDefined)
+      onFx {
+        val pane   = toolDialog.get
+        val fields = pane.lookupAll(".text-field").asScala.collect { case field: TextField => field }.toVector
+        val tools = pane.lookup(".tool-list").asInstanceOf[javafx.scene.control.ListView[?]].getItems.size
+        assert(tools == 1)
+        // Name and program are the fields of the first two rows of the form.
+        val form = pane.lookup(".tool-form").asInstanceOf[javafx.scene.layout.GridPane]
+        def inRow(row: Int): TextField = form.getChildren.asScala
+          .filter(node => Option(javafx.scene.layout.GridPane.getRowIndex(node)).contains(row) && Option(javafx.scene.layout.GridPane.getColumnIndex(node)).contains(1))
+          .flatMap(node => (node +: node.lookupAll(".text-field").asScala.toVector).collectFirst { case field: TextField => field })
+          .head
+        inRow(0).setText("Notes")
+        inRow(1).setText("notepad")
+        val problem = Option(pane.lookup(".tool-problem")).collect { case label: Label => label.getText }.getOrElse("")
+        assert(problem.isEmpty, s"The dialog refuses to save: $problem (fields: ${fields.map(_.getText).mkString(", ")})")
+        val save = pane.getButtonTypes.asScala.find(_.getButtonData == ButtonBar.ButtonData.OK_DONE).get
+        pane.lookupButton(save).asInstanceOf[Button].fire()
+      }
+      awaitFx("The dialog of the own tools did not close")(toolDialog.isEmpty)
+      awaitFx("The tool was not saved")(Try(Files.readString(config)).toOption.exists(_.contains("\"notepad\"")))
+      runFromPalette("tool.run")
+      def offered: String = palette.fold("no palette")(_.lookup(".palette-list").asInstanceOf[javafx.scene.control.ListView[?]].getItems.asScala.mkString("; "))
+      awaitFx(s"Run tool did not offer the saved tool (palette: ${onFx(offered)}, tool dialog open: ${onFx(toolDialog.isDefined)})") {
+        palette.exists(_.lookup(".palette-list").asInstanceOf[javafx.scene.control.ListView[?]].getItems.asScala.exists {
+          case line: com.anjunar.jcommander.presentation.PaletteLine => line.entry.title == "Notes"
+          case _                                                     => false
+        })
+      }
+      onFx(palette.get.getScene.getWindow.hide())
+      awaitFx("The command palette did not close")(palette.isEmpty)
+
+      // "Compare and synchronize folders" opens with an empty summary and fills it once compared.
+      def compareDialog: Option[DialogPane] = javafx.stage.Window.getWindows.asScala.iterator
+        .filter(_.isShowing)
+        .map(_.getScene.getRoot)
+        .collectFirst { case pane: DialogPane if pane.getStyleClass.contains("compare-dialog") => pane }
+      runFromPalette("compare.sync")
+      awaitFx("The folder comparison did not open")(compareDialog.isDefined)
+      awaitFx("The folder comparison did not sum up the folders") {
+        compareDialog.flatMap(pane => Option(pane.lookup(".compare-summary"))).collect { case label: Label => label.getText }.exists(_.nonEmpty)
+      }
+      onFx {
+        val pane  = compareDialog.get
+        val close = pane.getButtonTypes.asScala.find(_.getButtonData == ButtonBar.ButtonData.CANCEL_CLOSE).get
+        pane.lookupButton(close).asInstanceOf[Button].fire()
+      }
+      awaitFx("The folder comparison did not close")(compareDialog.isEmpty)
+
+      // The function keys offer a command only when it has something to work on: F5 copies nothing from "..".
+      def functionKey(slot: Int): Button =
+        stage.get.getScene.getRoot.lookup("#command-bar").asInstanceOf[javafx.scene.layout.HBox].getChildren.get(slot).asInstanceOf[Button]
+      val rightList = focusList(renamed)
+      onFx(rightList.getSelectionModel.select(rightList.getItems.asScala.indexWhere(_.item.isParentLink)))
+      awaitFx(s"F5 (${onFx(functionKey(5).getText)}) stayed enabled on ..")(functionKey(5).isDisabled)
+      onFx(select(renamed))
+      awaitFx("F5 did not come back on a file")(!functionKey(5).isDisabled)
+
       if sys.env.get("JCOMMANDER_VERIFY_NATIVE_DRAG").contains("1") then
         val window = onFx {
           val active = stage.get
@@ -211,6 +406,13 @@ final class CommanderStartupSpec extends AnyFunSuite:
           assert(Files.readString(droppedMove) == "external change")
           info("Native Windows drags copied and moved files into the selected folder")
         finally onFx(window.setAlwaysOnTop(false))
+      // F9 opens the terminal inside the window as a tab, not in a window of its own (§2).
+      val windowsBefore = onFx(javafx.stage.Window.getWindows.asScala.count(_.isShowing))
+      onFx(press(select(file), KeyCode.F9))
+      awaitFx("F9 did not open the embedded terminal in the window") {
+        stage.get.getScene.getRoot.lookup(".terminal-pane") != null
+      }
+      assert(onFx(javafx.stage.Window.getWindows.asScala.count(_.isShowing)) == windowsBefore)
       onFx {
         stage.get.close()
       }
@@ -222,7 +424,7 @@ final class CommanderStartupSpec extends AnyFunSuite:
       if !launch.isDone then
         Try(onFx(Platform.exit()))
         Try(launch.get(5, TimeUnit.SECONDS))
-      Seq(dir.resolve("config.json.bak"), dir.resolve("config.json.tmp"), config, file, copy, moveSource, moveTarget, external, renamed,
+      Seq(dir.resolve("config.json.bak"), dir.resolve("config.json.tmp"), dir.resolve("config.json.lock"), config, file, copy, moveSource, moveTarget, external, renamed,
         droppedCopy, droppedMove, dropFolder, left, right, dir)
         .foreach(Files.deleteIfExists)
 

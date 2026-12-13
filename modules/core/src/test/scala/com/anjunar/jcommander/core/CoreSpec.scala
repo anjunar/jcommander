@@ -11,6 +11,7 @@ import com.anjunar.jcommander.spi.testkit.{ManualAppThread, ScriptedInteraction}
 import com.anjunar.jcommander.state.*
 import com.anjunar.scalaee.cdi.context.Dependent
 import com.anjunar.scalaee.cdi.testkit.CdiTestKit
+import com.anjunar.scalaee.json.mapper.annotation.JsonTypeName
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 import com.anjunar.scalaee.reflection.Reflection
 import com.anjunar.scalaee.reflection.annotation.reflect
@@ -43,7 +44,7 @@ class TestOtherOsVolumes extends VolumeService:
   override def roots(): Seq[VolumeInfo] = Nil
 
 @reflect
-@stateKind("dummy-list")
+@JsonTypeName("dummy-list")
 final class DummyViewState extends ViewState:
   val location = Property[Location](Location(RootRef.Local, VfsPath(Seq("C:"))))
 
@@ -93,7 +94,7 @@ final class CoreSpec extends AnyFunSuite:
       StartupConfig.install(StartupConfig(configFileOverride = Some(tempCfg)))
       CdiTestKit
         .of(
-          Reflection.of[ReflectiveStateCodec],
+          Reflection.of[JsonStateCodec],
           Reflection.of[DefaultStateStore],
           Reflection.of[DefaultBackendSelector],
           Reflection.of[PlatformProducers],
@@ -128,7 +129,7 @@ final class CoreSpec extends AnyFunSuite:
       StartupConfig.install(StartupConfig(configFileOverride = Some(tempCfg)))
       CdiTestKit
         .of(
-          Reflection.of[ReflectiveStateCodec],
+          Reflection.of[JsonStateCodec],
           Reflection.of[DefaultStateStore],
           Reflection.of[DefaultBackendSelector],
           Reflection.of[PlatformProducers],
@@ -141,10 +142,15 @@ final class CoreSpec extends AnyFunSuite:
           Reflection.of[NavigationAndPanelCommands],
           Reflection.of[AppAndSystemCommands],
           Reflection.of[OperationCommands],
-          Reflection.of[PlannedPhaseCommands]
+          Reflection.of[ViewCommands],
+          Reflection.of[RemoteCommands]
         )
         .mock[AppThread](appThread)
         .mock[Interaction](interaction)
+        .mock[RemoteConnectDialog](new RemoteConnectDialog:
+          override def choose(profiles: Seq[RemoteProfile]): Option[RemoteConnectChoice] =
+            Some(RemoteConnectChoice(RemoteProfile("Neu", "example.org", user = "anna"), remember = false))
+        )
         .mock[OperationService](new OperationService:
           override def submit(request: OperationRequest): Unit = transfers += request
         )
@@ -152,6 +158,11 @@ final class CoreSpec extends AnyFunSuite:
           override def supported: Boolean                = true
           override def openDefault(path: java.nio.file.Path): Unit = ()
           override def showProperties(path: java.nio.file.Path): Boolean = false
+        })
+        .mock[MountManager](new MountManager {
+          override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
+            throw VfsException(VfsError.Unsupported("test"))
+          override def close(): Unit = ()
         })
         .mock[TerminalService](new TerminalService {
           override def supported: Boolean                    = true
@@ -192,6 +203,28 @@ final class CoreSpec extends AnyFunSuite:
             OperationRequest.Transfer(dragged, dropped.destination, move = true)
           ))
 
+          // The drive picker offers the saved servers and opens one or a new connection
+          def shown: Location = ws.activeView.get.get.capability[HasLocation].get.location.get
+          def pickRoot(choice: RootChoice): Location =
+            interaction.nextRootChoice = Some(choice)
+            assert(registry.execute("panel.roots.active"))
+            val deadline = System.nanoTime() + 4_000_000_000L
+            appThread.runAll()
+            while shown.root == RootRef.Local && System.nanoTime() < deadline do
+              Thread.sleep(10)
+              appThread.runAll()
+            interaction.nextRootChoice = None
+            shown
+          store.state.remotes.add(RemoteProfile("Testserver", "127.0.0.1", port = 2222, user = "tester", directory = "/projekt"))
+          val server = Location(RootRef.Remote("sftp", "Testserver"), VfsPath(Seq("projekt")))
+          assert(pickRoot(RootChoice.Open(server)) == server)
+          assert(interaction.offeredServers == Seq(ServerInfo("Testserver", "tester@127.0.0.1:2222", server)))
+          ws.activeView.get.get.capability[Navigable].get.navigate(locA)
+          assert(pickRoot(RootChoice.NewConnection) == Location(RootRef.Remote("sftp", "Neu"), VfsPath.Root))
+          assert(store.state.remotes.snapshot.map(_.id) == Vector("Testserver", "Neu"))
+          ws.activeView.get.get.capability[Navigable].get.navigate(locA)
+          store.state.remotes.setAll(Vector.empty)
+
           // Execute panel.switch and panel.swap via registry
           assert(registry.execute("panel.switch"))
           assert(ws.activePanelId.get == "right")
@@ -215,6 +248,22 @@ final class CoreSpec extends AnyFunSuite:
 
           // Keymap resolution, F-bar projection, and user overrides
           assert(keymap.resolve("Tab", Seq("view:list", "panel", "global")).contains("panel.switch"))
+
+          // Space marks like Insert and goes on to the next line.
+          assert(keymap.resolve("Space", Seq("view:list", "panel", "global")).contains("mark.toggleAndMeasure"))
+          assert(keymap.resolve("Insert", Seq("view:list", "panel", "global")).contains("mark.toggle"))
+          val advances = scala.collection.mutable.ArrayBuffer.empty[Boolean]
+          val markable = new Markable:
+            override def toggleMark(advance: Boolean): Unit                       = advances += advance
+            override def invertMarks(): Unit                                      = ()
+            override def markAll(): Unit                                          = ()
+            override def clearMarks(): Unit                                       = ()
+            override def markWhere(matches: Item => Boolean, mark: Boolean): Int = 0
+          val navigation = container.select[NavigationAndPanelCommands].get
+          navigation.markToggleWithSpace(markable)
+          navigation.markToggle(markable)
+          assert(advances == Seq(true, true))
+
           assert(keymap.functionBarSlot(ctrl = false, alt = false, shift = false, meta = false, slot = 1).get.contains("app.settings"))
           assert(keymap.functionBarSlot(ctrl = false, alt = true, shift = false, meta = false, slot = 1).get.contains("panel.roots.left"))
 

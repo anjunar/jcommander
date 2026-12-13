@@ -25,10 +25,16 @@ class LocalOperationEngine(
   override def supports(request: OperationRequest): Option[Int] = request match
     case OperationRequest.Transfer(sources, directory, _, _) =>
       Option.when(isLocal(directory) && sources.nonEmpty && sources.forall(isLocal))(100)
+    case OperationRequest.Sync(copies, removals, _) =>
+      val places = copies.flatMap((from, to) => Seq(from, to)) ++ removals
+      Option.when(places.nonEmpty && places.forall(isLocal))(100)
     case _ => None
 
   override def run(request: OperationRequest, emit: OperationEvent => Unit, control: OperationControl): Unit =
     val transfer = selector.choose("fileOperations", transfers)
     plan.runWith(request, emit, control, Option.when(transfer.accelerated)(transfer))
+
+  /** Whether local copies run through a native backend of the platform (diagnostics, smoke test). */
+  def accelerated: Boolean = selector.choose("fileOperations", transfers).accelerated
 
   private def isLocal(location: Location): Boolean = location.root == RootRef.Local

@@ -23,7 +23,12 @@ final case class ViewKindId(value: String):
   override def toString: String = value
 
 object ViewKindId:
-  val List: ViewKindId = ViewKindId("list")
+  val List: ViewKindId      = ViewKindId("list")
+  val Tree: ViewKindId      = ViewKindId("tree")
+  val QuickView: ViewKindId = ViewKindId("quickview")
+  val Info: ViewKindId      = ViewKindId("info")
+  val Jobs: ViewKindId      = ViewKindId("jobs")
+  val Terminal: ViewKindId  = ViewKindId("terminal")
 
 // --- View capabilities (§7.3) ---
 
@@ -35,12 +40,25 @@ trait HasLocation:
 trait Navigable:
   def navigate(to: Location, focus: Option[String] = None): Unit
 
+/** Back and forward through the folders a view showed (Alt+← and Alt+→), like a browser. */
+@reflect
+trait HasHistory:
+  def canGoBack: ReadOnlyProperty[Boolean]
+  def canGoForward: ReadOnlyProperty[Boolean]
+  def goBack(): Unit
+  def goForward(): Unit
+
 @reflect
 trait Markable:
   def toggleMark(advance: Boolean): Unit
   def invertMarks(): Unit
   def markAll(): Unit
   def clearMarks(): Unit
+
+  /** Marks (or, with `mark = false`, unmarks) every listed entry `matches` accepts; `..` never.
+    * Returns how many entries matched.
+    */
+  def markWhere(matches: Item => Boolean, mark: Boolean = true): Int
 
 @reflect
 trait Sortable:
@@ -65,15 +83,20 @@ trait HasSelection:
   def marked: ReadOnlyListProperty[Item]
   def effective: Seq[Item]
 
+/** Display modes of a file list (§7.2): `full` (table), `brief` (columns of names), `thumbnails`. */
+@reflect
+trait HasDisplayMode:
+  def display: ReadOnlyProperty[String]
+  def showAs(mode: String): Unit
+
+object DisplayMode:
+  val Full       = "full"
+  val Brief      = "brief"
+  val Thumbnails = "thumbnails"
+
 @reflect
 trait InlineRename:
   def beginRename(item: Item, commit: String => Unit): Unit
-
-/** Capability marker for Phase-2+ file mutation/viewer/search/remote operations so Appendix A
-  * commands automatically disable themselves in Phase 1 via `ReflectiveCommandRegistry` (§8.1).
-  */
-@reflect
-trait MutableTransferCapability
 
 // --- View & ViewKind contracts (§7.2) ---
 
@@ -91,6 +114,11 @@ trait View:
   def title: ReadOnlyProperty[String]
   def summary: ReadOnlyProperty[Message]
   def loading: ReadOnlyProperty[Boolean]
+
+  /** Tab caption as a message, so views without a folder name ("Jobs") follow the UI language.
+    * Defaults to the literal title.
+    */
+  def caption: ReadOnlyProperty[Message] = computed { Message.of("text.literal", "text" -> title()) }
 
   def capability[C](using tag: ClassTag[C]): Option[C] =
     if tag.runtimeClass.isInstance(this) then Some(this.asInstanceOf[C])
@@ -150,7 +178,8 @@ final class PanelHandle(
   private val closableComputed: ReadOnlyProperty[Boolean] =
     computed { tabsList().size > 1 }
 
-  def initializeTabs(fallbackStart: Location): Unit =
+  /** Opens the views of the saved tabs; `restoring` a saved session drops tabs on virtual roots. */
+  def initializeTabs(fallbackStart: Location, restoring: Boolean = true): Unit =
     if layoutState.tabs.isEmpty then
       val defaultKind = viewKindsById.getOrElse(
         ViewKindId.List,
@@ -160,7 +189,20 @@ final class PanelHandle(
       layoutState.tabs.add(initialState)
       layoutState.active.set(0)
 
-    val handles = layoutState.tabs.snapshot.flatMap(openViewForState)
+    val opened = layoutState.tabs.snapshot.flatMap(openViewForState)
+    // Virtual roots such as search results live in memory only; their tabs do not survive a restart.
+    // A tab moved into a new window keeps them.
+    val (stale, handles) = opened.partition(handle => restoring && handle.view.capability[HasLocation].exists(_.location.get.root match
+      case RootRef.Virtual(_, _) => true
+      case _                     => false
+    ))
+    if stale.nonEmpty then
+      val active = opened.lift(layoutState.active.get)
+      stale.foreach(_.view.close())
+      Property.batch {
+        layoutState.tabs.setAll(handles.map(_.state))
+        layoutState.active.set(active.map(handles.indexOf).filter(_ >= 0).getOrElse(0))
+      }
     if handles.isEmpty then
       viewKindsById.get(ViewKindId.List).foreach { vk =>
         val st = vk.newState(Some(fallbackStart))
@@ -286,6 +328,16 @@ trait Workspace:
   def swapPanels(): Unit
   def splitActivePanel(orientation: SplitOrientation): Unit
   def closeActivePanel(): Unit
+
+  /** Opens a further window with two lists at `start` (§7.1, `window.new`). */
+  def openWindow(start: Location): WindowState
+
+  /** Removes a further window and its panels from the session; the first window stays. */
+  def closeWindow(window: WindowState): Unit
+
+  /** Moves the active tab into a window of its own (`tab.detach`); the panel keeps its other tabs. */
+  def detachActiveTab(): Boolean
+
   def postNotice(message: Message): Unit
   def clearNotice(): Unit
   def onQuitRequested(handler: () => Unit): AutoCloseable
@@ -390,7 +442,7 @@ class DefaultWorkspace(
             }
           }
 
-      rebuildPanelHandles(leftStart, rightStart)
+      rebuildPanelHandles(leftStart, rightStart, restoring = true)
 
       val savedActive = session.activePanel.get
       val resolvedActive =
@@ -410,7 +462,7 @@ class DefaultWorkspace(
 
       stateStore.startupWarning.foreach(postNotice)
 
-  private def rebuildPanelHandles(leftFallback: Location, rightFallback: Location): Unit =
+  private def rebuildPanelHandles(leftFallback: Location, rightFallback: Location, restoring: Boolean = false): Unit =
     val leaves = stateStore.state.session.get.windows.snapshot.flatMap(w => collectPanelLayouts(w.layout.get))
     val ordered = leaves.zipWithIndex.map { (pl, idx) =>
       val pid = pl.id.get
@@ -418,7 +470,7 @@ class DefaultWorkspace(
         pid, {
           val h        = new PanelHandle(pid, pl, this, kindsById, kindsByState)
           val fallback = if idx == 0 then leftFallback else rightFallback
-          h.initializeTabs(fallback)
+          h.initializeTabs(fallback, restoring)
           h
         }
       )
@@ -444,8 +496,10 @@ class DefaultWorkspace(
   override def panelFor(layout: PanelLayout): PanelHandle =
     panelsById.getOrElseUpdate(
       layout.id.get, {
+        // A window opened during the session asks for its panels before they are rebuilt: its tabs
+        // are not a restored session, so a moved tab with search results stays.
         val h = new PanelHandle(layout.id.get, layout, this, kindsById, kindsByState)
-        h.initializeTabs(Location.home)
+        h.initializeTabs(Location.home, restoring = false)
         panelsProp.add(h)
         h
       }
@@ -529,6 +583,62 @@ class DefaultWorkspace(
           }
           onStateChanged()
       }
+
+  private def furtherWindow(layout: LayoutNode): WindowState =
+    val window = new WindowState
+    val origin = windows.snapshot.headOption.map(_.bounds.get)
+    // Each further window steps down a little more, so none hides the one before it.
+    val offset = 40 * windows.size
+    origin.foreach { bounds =>
+      val next = window.bounds.get
+      next.x.set(bounds.x.get + offset)
+      next.y.set(bounds.y.get + offset)
+      next.width.set(bounds.width.get)
+      next.height.set(bounds.height.get)
+    }
+    window.layout.set(layout)
+    window
+
+  override def openWindow(start: Location): WindowState =
+    // The window opens as soon as it joins the session: its lists already know where they start.
+    def startTabs = kindsById.get(ViewKindId.List).map(_.newState(Some(start))).toSeq
+    val left   = PanelLayout.of(nextUniquePanelId(), startTabs)
+    val right  = PanelLayout.of(nextUniquePanelId(), startTabs)
+    val window = furtherWindow(SplitLayout.of(left, right, SplitOrientation.Horizontal, 0.5))
+    stateStore.state.session.get.windows.add(window)
+    rebuildPanelHandles(start, start)
+    panelsById.get(left.id.get).foreach { panel =>
+      activatePanel(panel.id)
+      panel.requestFocus()
+    }
+    onStateChanged()
+    window
+
+  override def closeWindow(window: WindowState): Unit =
+    val list = stateStore.state.session.get.windows
+    val index = list.snapshot.indexWhere(_ eq window)
+    if index > 0 then
+      list.removeAt(index)
+      rebuildPanelHandles(Location.home, Location.home)
+      if !panelsById.contains(activeId.get) then
+        panelsProp.asSeq.headOption.foreach(panel => activatePanel(panel.id))
+      onStateChanged()
+
+  override def detachActiveTab(): Boolean =
+    activePanel.get.filter(_.tabs.size > 1).flatMap(panel => panel.activeTab.get.map(panel -> _)) match
+      case Some((panel, tab)) =>
+        // The new window shows the tab before the panel lets it go: search results stay held.
+        val layout = PanelLayout.of(nextUniquePanelId(), Seq(tab.state))
+        stateStore.state.session.get.windows.add(furtherWindow(layout))
+        rebuildPanelHandles(Location.home, Location.home)
+        panel.closeTab(tab)
+        panelsById.get(layout.id.get).foreach { detached =>
+          activatePanel(detached.id)
+          detached.requestFocus()
+        }
+        onStateChanged()
+        true
+      case None => false
 
   private def replacePanelInTree(
       holder: Property[LayoutNode],

@@ -2,7 +2,8 @@ package com.anjunar.jcommander.state
 
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{AtomicMoveNotSupportedException, Files, Path, Paths, StandardCopyOption}
+import java.nio.channels.{FileChannel, FileLock, OverlappingFileLockException}
+import java.nio.file.{AtomicMoveNotSupportedException, Files, Path, Paths, StandardCopyOption, StandardOpenOption}
 import java.util.Locale
 import java.util.concurrent.{Executors, ScheduledFuture, TimeUnit}
 import scala.util.control.NonFatal
@@ -77,6 +78,36 @@ object StartupConfig:
         .getOrElse(home.resolve(".config"))
       xdg.resolve("jcommander").resolve("config.json")
 
+/** Ownership of the session file among several running instances (§17 Nr. 6): the first instance
+  * holds an exclusive lock on `config.json.lock` and is the only one that writes the session.
+  * Later instances read the same session and leave it alone. The operating system frees the lock
+  * when the process ends, even after a crash.
+  */
+final class SessionLock private (channel: FileChannel, lock: FileLock) extends AutoCloseable:
+  override def close(): Unit =
+    try lock.release()
+    finally channel.close()
+
+object SessionLock:
+  /** The lock file next to `config`. */
+  def fileOf(config: Path): Path = config.resolveSibling(config.getFileName.toString + ".lock")
+
+  /** `Right(Some(lock))` for the owner, `Right(None)` when another instance owns the session,
+    * `Left` when no lock can be taken at all (read-only folder): then the store behaves as before.
+    */
+  def acquire(config: Path): Either[IOException, Option[SessionLock]] =
+    try
+      Option(config.getParent).foreach(Files.createDirectories(_))
+      val channel = FileChannel.open(fileOf(config), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+      val lock =
+        try channel.tryLock()
+        catch case _: OverlappingFileLockException => null
+      if lock == null then
+        channel.close()
+        Right(None)
+      else Right(Some(new SessionLock(channel, lock)))
+    catch case error: IOException => Left(error)
+
 /** Manages the single [[AppState]] tree, loading/merging `config.json`, isolating corrupt files,
   * and writing atomically with `.bak` rotation and debounced auto-save (§9.2, §12.7).
   */
@@ -116,6 +147,7 @@ class DefaultStateStore(
   @volatile private var warningMsg: Option[Message]       = None
   @volatile private var pendingDebounce: ScheduledFuture[?] | Null = null
   @volatile private var finishing = false
+  @volatile private var sessionLock: Option[SessionLock] = None
   private var maySave = true
 
   override def state: AppState = appState
@@ -153,6 +185,12 @@ class DefaultStateStore(
         if startup.forcePortable then PlatformMode.Portable
         else PlatformMode.fromId(appState.settings.get.platform.get.mode.get)
       overridesSnapshot = appState.settings.get.platform.get.backends.snapshot.toMap
+      SessionLock.acquire(configPath) match
+        case Right(Some(lock)) => sessionLock = Some(lock)
+        case Right(None) =>
+          maySave = false
+          if warningMsg.isEmpty then warningMsg = Some(Message.of("state.secondInstance"))
+        case Left(_) => () // No lock possible: saving reports its own errors as before.
       initialized = true
 
   private def reportReadFailure(error: IOException): Unit =
@@ -235,3 +273,12 @@ class DefaultStateStore(
     }
     if !appThread.isAppThread then
       ioPool.awaitTermination(5L, TimeUnit.SECONDS)
+    // A final save still running is an atomic rename: releasing now cannot tear the file.
+    releaseSession()
+
+  private def releaseSession(): Unit =
+    sessionLock.foreach { lock =>
+      try lock.close()
+      catch case NonFatal(_) => ()
+    }
+    sessionLock = None

@@ -40,7 +40,7 @@ class PortableShellService extends ShellService:
   override def supported: Boolean = true
 
   override def openDefault(path: Path): Unit =
-    if Desktop.isDesktopSupported && Desktop.getDesktop.isSupported(Desktop.Action.OPEN) then
+    if NativeImage.awtAvailable && Desktop.isDesktopSupported && Desktop.getDesktop.isSupported(Desktop.Action.OPEN) then
       Desktop.getDesktop.open(path.toFile)
     else
       val os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
@@ -69,6 +69,9 @@ class PortableTerminalService extends TerminalService:
     else
       new ProcessBuilder("x-terminal-emulator").directory(directory.toFile).start()
 
+  override def openPty(directory: Path, columns: Int, rows: Int): Option[Pty] =
+    Some(PipePty.start(directory))
+
 /** Portable JVM implementation of [[TrashService]] (`Desktop.moveToTrash`, §5.2). */
 @Candidate
 @Backend(id = "portable", os = Os.Any, priority = 100, native = false)
@@ -76,7 +79,7 @@ class PortableTerminalService extends TerminalService:
 class PortableTrashService extends TrashService:
 
   override def supported: Boolean =
-    Desktop.isDesktopSupported && Desktop.getDesktop.isSupported(Desktop.Action.MOVE_TO_TRASH)
+    NativeImage.awtAvailable && Desktop.isDesktopSupported && Desktop.getDesktop.isSupported(Desktop.Action.MOVE_TO_TRASH)
 
   override def moveToTrash(path: Path): Unit =
     if !supported || !Desktop.getDesktop.moveToTrash(path.toFile) then

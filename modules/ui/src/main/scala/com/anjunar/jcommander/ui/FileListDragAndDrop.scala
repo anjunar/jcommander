@@ -1,5 +1,6 @@
 package com.anjunar.jcommander.ui
 
+import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import java.util.UUID
 import scala.annotation.tailrec
 
@@ -12,23 +13,34 @@ import javafx.scene.input.TransferMode.{COPY, MOVE}
 import com.anjunar.jcommander.core.{CommandRegistry, PanelHandle, TransferInput}
 import com.anjunar.jcommander.domain.{EntryKind, Location}
 import com.anjunar.jcommander.presentation.{FileListModel, FileRow}
-import com.anjunar.scala.jfx.control.data.TableView
-import com.anjunar.scala.jfx.core.dsl.DragAndDrop.{dragSource, dropTarget}
-import com.anjunar.scala.jfx.core.dsl.EventDsl.on
+import com.anjunar.scalaee.ui.javafx.control.data.TableView
+import com.anjunar.scalaee.ui.javafx.dsl.DragAndDrop.{dragSource, dropTarget}
+import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.on
+import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
 
 private[ui] object FileListDragAndDrop:
   private val origin = UUID.randomUUID().toString
   private lazy val format = FxFilePayload.format("application/x-jcommander-file-drag")
-  private val dropTargetStyle = PseudoClass.getPseudoClass("file-drop-target")
+  private val dropTargetStyle = "file-drop-target"
+
+  /** What a drag currently points at: a folder row, or the listed folder itself (the whole table). */
+  private enum DropSpot:
+    case Nowhere
+    case Table
+    case Row(row: TableRow[FileRow])
 
   def install(model: FileListModel, panel: PanelHandle, commands: CommandRegistry)(using table: TableView[FileRow]): Unit =
-    val node = table.node
-    var highlighted: Option[Node] = None
+    var highlighted: DropSpot = DropSpot.Nowhere
 
-    def highlight(target: Option[Node]): Unit =
+    def mark(spot: DropSpot, on: Boolean): Unit = spot match
+      case DropSpot.Nowhere  => ()
+      case DropSpot.Table    => pseudoClass(dropTargetStyle, on)
+      case DropSpot.Row(row) => row.pseudoClassStateChanged(PseudoClass.getPseudoClass(dropTargetStyle), on)
+
+    def highlight(target: DropSpot): Unit =
       if target != highlighted then
-        highlighted.foreach(_.pseudoClassStateChanged(dropTargetStyle, false))
-        target.foreach(_.pseudoClassStateChanged(dropTargetStyle, true))
+        mark(highlighted, false)
+        mark(target, true)
         highlighted = target
 
     def folderAt(row: TableRow[FileRow]): Option[Location] =
@@ -57,8 +69,8 @@ private[ui] object FileListDragAndDrop:
       val modes = allowed(event)
       if event.getEventType == DragEvent.DRAG_OVER && modes.nonEmpty then
         val folderRow = pickedRow(event.getPickResult.getIntersectedNode).filter(row => folderAt(row).isDefined)
-        highlight(folderRow.orElse(Some(node)))
-      else highlight(None)
+        highlight(folderRow.fold(DropSpot.Table)(DropSpot.Row(_)))
+      else highlight(DropSpot.Nowhere)
       modes
     } { event =>
       val destination = pickedRow(event.getPickResult.getIntersectedNode).flatMap(folderAt).getOrElse(model.targetLocation)
@@ -74,9 +86,10 @@ private[ui] object FileListDragAndDrop:
       else false
     }
 
-    on(DragEvent.DRAG_EXITED)(_ => highlight(None))
-    on(DragEvent.DRAG_DONE)(_ => highlight(None))
-    table.addSubscription(() => highlight(None))
+    on(DragEvent.DRAG_EXITED)(_ => highlight(DropSpot.Nowhere))
+    on(DragEvent.DRAG_DONE)(_ => highlight(DropSpot.Nowhere))
+    // Rows are recycled cells: on disposal only they still need their marker removed.
+    table.ownFx(() => if highlighted.isInstanceOf[DropSpot.Row] then highlight(DropSpot.Nowhere))
 
   @tailrec
   private def pickedRow(node: Node | Null): Option[TableRow[FileRow]] = node match

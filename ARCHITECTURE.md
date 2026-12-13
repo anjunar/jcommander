@@ -2,7 +2,7 @@
 
 Orthodoxer Dateimanager in der Tradition des Norton Commander, geschrieben in **Scala 3** auf **JavaFX**. Der Funktionsumfang folgt [RCommander](../rust-commander/README.md) (Rust + GTK4). Diese Architektur ist ein **Neuentwurf**: Sie beschreibt den Zielzustand und nimmt keine Rücksicht auf den vorhandenen Einzelmodul-Code.
 
-Verdrahtet wird mit **scala-ee-cdi**, Metadaten liefert **scala-ee-reflection**. Zustand und View-Models stehen auf **scala-ee-property**. Die Oberfläche baut auf **scala-jfx**, das dafür gezielt erweitert wird. An die Properties dockt sie über ein neues Brückenmodul an, das in **scala-ee-property** entsteht (§15). Der Zustand liegt in einer `config.json`, die später **scala-ee-json-mapper** liest und schreibt (§9).
+Verdrahtet wird mit **scala-ee-cdi**, Metadaten liefert **scala-ee-reflection**. Zustand und View-Models stehen auf **scala-ee-property**. Die Oberfläche baut auf **scala-ee-ui** (JavaFX-Module `scala-ee-ui-javafx*`), das dafür gezielt erweitert wird. An die Properties dockt sie über ein neues Brückenmodul an, das in **scala-ee-property** entsteht (§15). Der Zustand liegt in einer `config.json`, die **scala-ee-json-mapper** liest und schreibt (§9).
 
 > **Lesehinweis.** Code-Blöcke sind Skizzen: Sie zeigen Zuschnitt und Verantwortung, keine endgültigen Signaturen. Annahmen und offene Entscheidungen stehen gesammelt in §17.
 
@@ -14,15 +14,15 @@ Verdrahtet wird mit **scala-ee-cdi**, Metadaten liefert **scala-ee-reflection**.
 | --- | --- |
 | **Root-Package** | `com.anjunar.jcommander` |
 | **Build** | sbt `2.1.2`, Scala `3.9.0`, JDK 25; Multi-Projekt-Build, dessen Modulgrenzen die Schichten erzwingen (§3) |
-| **Oberfläche** | OpenJFX 26 über `scala-jfx`; fehlende Bausteine entstehen in `scala-jfx`, die Anbindung an die Properties in `scala-ee-property` – nicht als Sonderlösung in JCommander (§15) |
+| **Oberfläche** | OpenJFX 26 über `scala-ee-ui-javafx`; fehlende Bausteine entstehen in `scala-ee-ui`, die Anbindung an die Properties in `scala-ee-property` – nicht als Sonderlösung in JCommander (§15) |
 | **Komposition** | `scala-ee-cdi` als einziger Verdrahtungsmechanismus, zur Build-Zeit geprüft (`cdiValidate`) |
 | **Metadaten** | `scala-ee-reflection` (`reflectionScope := ReflectionScope.Annotated`); keine Laufzeit-Reflection, keine zur Laufzeit geladenen Plug-ins |
 | **Reaktives Modell** | `scala-ee-property` für alles Beobachtbare unterhalb der Oberfläche: Zustandsbaum, View-Models, Dienste. JavaFX-Properties gibt es nur an den Controls; angebunden werden sie ausschließlich über das Brückenmodul `scala-ee-property-javafx` (§3.1, §15.1) |
-| **Zustand** | Ein Zustandsbaum, gespeichert als `config.json`; der Codec sitzt hinter einem Port, Ziel ist `scala-ee-json-mapper` (§9) |
+| **Zustand** | Ein Zustandsbaum, gespeichert als `config.json`; der Codec hinter einem Port ist `scala-ee-json-mapper` (§9) |
 | **Nativer Code** | Eine C++20-Bibliothek `jcommander_native` mit reiner C-ABI, angebunden über die Java-FFM-API, kein JNI (§5.4) |
-| **Auslieferung** | JVM-Paket (jpackage) und GraalVM-25-Native-Image aus demselben Build (§13) |
+| **Auslieferung** | Nur GraalVM-25-Native-Image, ohne Java-Laufzeit, als MSI, DMG oder DEB/RPM (§13) |
 | **Plattformen** | Windows x64 zuerst, mit nativem Modus; Linux und macOS laufen im portablen Modus und erhalten später eigene native Backends |
-| **Sprachen** | Deutsch, Englisch |
+| **Sprachen** | 16 Sprachen der Oberfläche: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch (Brasilien), Schwedisch, Türkisch, Tschechisch, Russisch, Ukrainisch, Japanisch, Koreanisch, Chinesisch (vereinfacht); voreingestellt ist die Sprache des Systems (§12.5) |
 
 ### Leitprinzipien
 
@@ -71,7 +71,7 @@ Vorlage ist RCommander. §2.1 nennt den übernommenen Umfang, §2.2 die Stellen,
 | **Editor (F4)** | UTF-8, Größenlimit, Suchen/Ersetzen, Gehe zu Zeile, Zeile duplizieren |
 | **Suche (Alt+F7)** | Name als Glob oder Regex, Ausschlussliste, Unterordner, Groß-/Kleinschreibung; Ergebnisse erscheinen im Strom |
 | **Archive** | Als Ordner betreten: ZIP, 7z, TAR-Familie, ISO, RAR; Erkennung über Endung, dann Magic Bytes; Schutz vor Zip-Slip |
-| **SFTP (F11)** | Profile, Anmeldung mit Passwort, Schlüssel oder Agent, Vertrauensdialog für `known_hosts`, rekursiver Up- und Download |
+| **Server (F11)** | SFTP, WebDAV, SMB und S3: Profile mit Protokoll, Anmeldung mit Passwort, Schlüssel, Agent oder Zugriffsschlüssel, Vertrauensdialog für `known_hosts` und für Zertifikate, denen das System nicht traut, rekursiver Up- und Download |
 | **Terminal (F9)** | Terminal im aktuellen Ordner; eingebettet, wo die Plattform es hergibt |
 | **Systemintegration** | Öffnen mit dem Standardprogramm, Eigenschaften (Alt+Eingabe), natives Kontextmenü, Datei-Icons, Auflösen von `.lnk`, Verzeichnisüberwachung |
 | **Einstellungen & Sitzung** | Sprache, Theme (System/Hell/Dunkel), Icon-Stil, Bestätigungen, Papierkorb, Grenzen für Betrachter und Editor; Fenstergeometrie, Tabs und Cursor werden wiederhergestellt |
@@ -104,7 +104,7 @@ Die vollständige Standard-Tastenbelegung mit Befehls-IDs steht in Anhang A.
 flowchart TD
     app["jcommander-app<br/>Main · Paketierung"]
 
-    subgraph fx["JavaFX-Welt: scala-jfx, angebunden über die Brücke scala-ee-property-javafx"]
+    subgraph fx["JavaFX-Welt: scala-ee-ui-javafx, angebunden über die Brücke scala-ee-property-javafx"]
         viewer["jcommander-viewer"]
         ui["jcommander-ui"]
     end
@@ -117,7 +117,7 @@ flowchart TD
 
     spi["jcommander-spi"]
     domain["jcommander-domain"]
-    vfs["vfs-local · vfs-archive · vfs-sftp"]
+    vfs["vfs-local · vfs-archive · vfs-sftp · vfs-http · vfs-smb"]
     plat["platform-portable · platform-windows · …"]
     native[["native/ (C++)"]]
 
@@ -141,15 +141,17 @@ flowchart TD
 | `jcommander-domain` | Reine Werte und Regeln: `Location`, `VfsPath`, `Entry`, `SortSpec`, `OperationRequest`, Konfliktregeln, Fehler-ADT, `Message` | Scala-Stdlib |
 | `jcommander-spi` | Ports nach außen: `VfsProvider`, Plattform-Ports, `OperationEngine`, `Interaction`, `AppThread`; Annotationen `@Backend`, `@Candidate`. Blockierend und ohne Properties | `domain`, `scala-ee-cdi-api`, `scala-ee-reflection-api` |
 | `jcommander-spi-testkit` | Vertrags-Suites je Port, `MemoryVfs`, deterministischer `AppThread`, geskriptete `Interaction` | `spi`, ScalaTest |
-| `jcommander-state` | Zustandsmodell (`AppState` …, Marker `ViewState`), `StateStore`, `StateCodec`-Port mit Übergangs-Codec, Migrationen | `spi`, `scala-ee-property`, später `scala-ee-json-mapper` |
+| `jcommander-state` | Zustandsmodell (`AppState` …, Marker `ViewState`), `StateStore`, `StateCodec`-Port mit dem Codec auf dem JSON-Mapper, Migrationen | `spi`, `scala-ee-property`, `scala-ee-json-mapper` |
 | `jcommander-core` | Anwendungsdienste: `Vfs`, `MountManager`, `Workspace`, `CommandRegistry`, `Keymap`, `JobManager`, `OperationService`, `SearchService`, `BackendSelector`, generische Stream-Engine; Verträge der Ansichten (`View`, `ViewKind`, Fähigkeiten); `@Command` und Befehlssätze | `spi`, `state` |
 | `jcommander-presentation` | View-Models der Ansichten und Dialoge auf `scala-ee-property`, `ViewKind`-Fabriken | `core` – **kein JavaFX** |
-| `jcommander-ui` | Shell-Fenster, Panel-Rahmen, Renderer der Ansichten, Dialoge, Befehlsleiste, Einstellungen, Themes | `presentation`, `scala-jfx-controls`, `scala-ee-property-javafx` |
+| `jcommander-ui` | Shell-Fenster, Panel-Rahmen, Renderer der Ansichten, Dialoge, Befehlsleiste, Einstellungen, Themes | `presentation`, `scala-ee-ui-javafx-controls`, `scala-ee-property-javafx` |
 | `jcommander-viewer` | Betrachter- und Editor-Fenster mit ihren Modi, Schnellansicht | `ui`, Rich-Text-Modul |
 | `jcommander-vfs-local` / `-vfs-archive` / `-vfs-sftp` | Provider des virtuellen Dateisystems | `spi`, je eine Fremdbibliothek |
+| `jcommander-vfs-http` | WebDAV und S3 über den HTTP-Client und StAX des JDK, Signatur V4, TLS-Vertrauen wie bei SSH-Schlüsseln | `spi`, keine Fremdbibliothek |
+| `jcommander-vfs-smb` | SMB 2 und 3 (Windows-Freigaben, Samba, NAS) | `spi`, smbj |
 | `jcommander-platform-portable` | JVM-Backends aller Plattform-Ports, NIO-Engine | `spi` |
 | `jcommander-platform-windows` | FFM-Bindings und Windows-Backends | `spi` |
-| `jcommander-platform-linux` / `-macos` | Spätere native Backends | `spi` |
+| `jcommander-platform-linux` / `-macos` | Backends über Systemprogramme und reines JVM, ohne eigene C++-Bibliothek (§5.2) | `spi` |
 | `native/` | C++-Quellen der nativen Bibliothek (CMake) | – |
 | `jcommander-app` | `Main`, `cdiApplication := true`, Ressourcen, Paketierung, Native Image | alles |
 
@@ -170,7 +172,7 @@ Unterhalb der Oberfläche ist alles Beobachtbare `scala-ee-property`: der Zustan
 | --- | --- | --- |
 | **Module** | `state`, `core`, `presentation` | `ui`, `viewer` |
 | **Beobachtbares** | `Property`, `ReadOnlyProperty`, `computed`, `ListProperty` … | Properties der Controls |
-| **Lebenszyklus** | `Subscription`, `Subscriptions` | Komponentenbaum von scala-jfx |
+| **Lebenszyklus** | `Subscription`, `Subscriptions` | Komponentenbaum von scala-ee-ui |
 | **Test** | Ohne Toolkit, ohne Display | FX-Tests |
 
 Drei Regeln verbinden beide:
@@ -203,10 +205,13 @@ enum RootRef:
 
 final case class Entry(
   name: String, kind: EntryKind, size: Option[Long], modified: Option[Instant],
-  attributes: EntryAttributes, linkTarget: Option[String])
+  attributes: EntryAttributes, linkTarget: Option[String],
+  origin: Option[Location] = None)             // echte Location eines virtuellen Eintrags
 ```
 
 Jede Location hat eine URI-Form für Anzeige, Pfadzeile und `config.json`.
+
+Ein virtueller Provider (zum Beispiel `search`) listet Einträge, die in Wahrheit woanders liegen. `origin` nennt ihre echte Location. Die Listenansicht bildet daraus das `Item`, und deshalb wirken Öffnen, Kopieren, Umbenennen und Löschen auf die Dateien selbst. Gleichnamige Einträge aus verschiedenen Ordnern unterscheidet die Listenansicht über den Zeilenschlüssel, nämlich die URI von `origin`.
 
 ### 4.2 Provider-SPI
 
@@ -241,6 +246,9 @@ Der `MountManager` im Kern öffnet Sitzungen bei Bedarf, teilt sie zwischen Tabs
 | `file` | `vfs-local` | NIO; `localPath` liefert den echten Pfad, damit native Engines und Shell-Dienste direkt zugreifen; Überwachung über den `DirectoryWatcher`-Port |
 | `archive` | `vfs-archive` | Formate hinter einer `ArchiveBackend`-SPI mit Priorität; Erkennung über Endung, dann Magic Bytes; Lesen zuerst, Schreiben je Backend; die Zip-Slip-Prüfung sitzt einmal im Provider |
 | `sftp` | `vfs-sftp` | Profile aus dem Zustand, Geheimnisse nie in `config.json`; Host-Key-Vertrauen und Anmeldedaten über den `Interaction`-Port |
+| `webdav` | `vfs-http` | Ordner des Profils als Wurzel; PROPFIND im Strom, Basic oder Digest, Bereichsanfragen für wahlfreien Zugriff, Uploads mit Länge (Nextcloud); ein Zertifikat, dem das System nicht traut, wird wie ein Host-Key bestätigt und in `known_certificates` gemerkt |
+| `s3` | `vfs-http` | Wurzel listet die Buckets, Ordner sind Präfixe; Signatur V4 ohne SDK, Region je Bucket, Uploads in Teilen, Kopieren und Umbenennen auf dem Server; AWS, MinIO, Wasabi, B2, R2 … |
+| `smb` | `vfs-smb` | Erstes Segment ist die Freigabe; Anmeldung über NTLM (`DOMÄNE\Benutzer`) oder als Gast; eine abgerissene Verbindung wird einmal neu geöffnet |
 | `search` | `core` | Virtuelle Ergebnisliste, deren Einträge auf echte Locations zeigen – dadurch wirken alle Befehle auch auf Suchergebnisse |
 
 ### 4.5 Inhalte lesen
@@ -281,6 +289,23 @@ Zusätzlich lässt sich je Port ein Backend erzwingen, etwa `"fileOperations": "
 | `TerminalService` | Terminal starten; PTY für das eingebettete Terminal | Externes Terminal starten | ConPTY | `forkpty` |
 | `WindowIntegration` | Fortschritt in der Taskleiste, Fensterplatzierung (die Titelleiste ersetzt der eigene Fensterkopf, §15.2 Nr. 14) | – | `ITaskbarList3`, DWM | Dock |
 | `SecretStore` | Passwörter für Remote-Profile | – (jedes Mal fragen) | Anmeldeinformationsverwaltung | libsecret / Schlüsselbund |
+
+**Stand unter Linux und macOS.** Die Module `platform-linux` und `platform-macos` steuern Programme des Systems an oder bleiben im reinen JVM. Ihre Backends zählen als nativ (`native = true`): Der Modus `portable` schließt sie aus, `strict` verlangt sie.
+
+| Port | Linux | macOS |
+| --- | --- | --- |
+| `TrashService` | Freedesktop-Papierkorb in reinem JVM: `.trashinfo` mit Herkunft, Papierkorb an der Wurzel fremder Datenträger | Portabel: `Desktop.moveToTrash` nutzt dort bereits `NSFileManager` |
+| `VolumeService` | `/proc/self/mounts`: Systemplatte, Datenträger unter `/media` und `/run/media`, optische Medien, Netzfreigaben | `/` und `/Volumes`; die Art folgt aus dem Dateisystem |
+| `ShellService` | `gio open`, sonst `xdg-open` | `open`; Informationsfenster und Aliase über den Finder (`osascript`) |
+| `ElevationService` | `pkexec` mit `cp`, `mv`, `rm`, `mkdir` | `do shell script … with administrator privileges` |
+| `SecretStore` | `secret-tool` (libsecret); das Geheimnis läuft über die Standardeingabe | `security`; das Geheimnis läuft hexadezimal über die Standardeingabe |
+| `TerminalService` | Terminal-Emulator des Desktops; eingebettet ein echtes PTY über `script` (util-linux) | `Terminal.app`; eingebettet ein echtes PTY über BSD-`script` |
+| `NativeFileClipboard` | `x-special/gnome-copied-files` über `wl-copy`/`wl-paste` oder `xclip`, mit Ausschneiden | Portabel (JavaFX-Zwischenablage) |
+| `IconService` | Icons des Icon-Themes samt `Inherits` und `hicolor`: PNG nahe der Größe, sonst SVG (gezeichnet mit JSVG); ohne Theme bleiben die Icons des Designs | Finder-Icons über die Aqua-Dateiansicht von Swing (`NSWorkspace`), je Endung über eine leere Beispieldatei, Bundles je Datei |
+| `WindowIntegration` | Unity-`LauncherEntry` über `gdbus` (KDE, Dash to Dock, Plank) | Dock über `java.awt.Taskbar` |
+| `OperationEngine`, `DirectoryWatcher` | NIO: Das JDK kopiert dort bereits im Kern und überwacht mit inotify | NIO; der `WatchService` des JDK fragt dort nur periodisch ab |
+
+Offen bleiben eine Größenänderung des eingebetteten Terminals (die PTY-Größe wird beim Start gesetzt) und FSEvents unter macOS.
 
 Jeder Port hat mindestens das portable Backend. Kann es eine Fähigkeit nicht leisten, meldet es `supported = false`; die Oberfläche blendet die Funktion dann aus oder bietet die Alternative an (F8 fragt ohne Papierkorb nach endgültigem Löschen).
 
@@ -380,7 +405,7 @@ Standard im nativen Modus: `win32` für Kopieren und Verschieben, `shell` für d
 
 ### 5.5 FFM und Native Image
 
-- Die FFM-API ist im Native Image seit GraalVM 25 standardmäßig aktiv. Downcalls und Upcalls sind für Windows x64, Linux x64/AArch64 und macOS AArch64 dokumentiert; **Windows AArch64 und macOS x64 stehen nicht in der Liste** – dort gilt der portable Modus oder die JVM-Auslieferung.
+- Die FFM-API ist im Native Image seit GraalVM 25 standardmäßig aktiv. Downcalls und Upcalls sind für Windows x64, Linux x64/AArch64 und macOS AArch64 dokumentiert; **Windows AArch64 und macOS x64 stehen nicht in der Liste** – dort gibt es vorerst keine Auslieferung, weil nur das Native Image ausgeliefert wird (§13).
 - Jede Downcall-Signatur muss registriert sein (`reachability-metadata.json`, Abschnitt `foreign.downcalls`). Die Signaturen stehen deshalb an genau einer Stelle im Code; ein sbt-Task erzeugt daraus die Metadaten, ein Test vergleicht beides.
 - Downcall-Handles entstehen zur Laufzeit, nicht in Initialisierern, die schon beim Image-Build laufen.
 - `--enable-native-access` bleibt nötig (im heutigen Build bereits gesetzt).
@@ -512,7 +537,7 @@ Jedes Panel hat denselben Rahmen: Wurzelknopf, Pfadzeile, Tab-Leiste, Fußzeile.
 | `terminal` | Terminal-Control | `HasLocation` | Arbeitsverzeichnis folgt wahlweise dem aktiven Panel (§11) |
 | `jobs` | Auftragsliste | – | Laufende und abgeschlossene Aufträge |
 
-Eine Ansichtsart besteht aus zwei Beans: der Fabrik für das View-Model (`ViewKind`, ohne JavaFX) und dem Renderer (`ViewRenderer`, scala-jfx). Der Kern kennt nur die erste Hälfte.
+Eine Ansichtsart besteht aus zwei Beans: der Fabrik für das View-Model (`ViewKind`, ohne JavaFX) und dem Renderer (`ViewRenderer`, scala-ee-ui-javafx). Der Kern kennt nur die erste Hälfte.
 
 ```scala
 // jcommander-core – Verträge der Ansichten, ohne JavaFX
@@ -614,7 +639,7 @@ import com.anjunar.jcommander.ui.bridge.given                    // FxScope aus 
 
 def render(view: View)(using AbstractComponent): Unit =
   val model = view.asInstanceOf[FileListModel]
-  when(model.loading.asObservable) { label(i18n"Lade …") }       // scala-jfx nimmt ObservableValue[Boolean] schon an
+  when(model.loading.asObservable) { label(i18n"Lade …") }       // scala-ee-ui-javafx nimmt ObservableValue[Boolean] schon an
   tableView(model.rows.asObservableList) { /* Spalten */ }       // Listenschritte werden JavaFX-Listenänderungen
   textField { bindText(model.filter.asFxProperty) }              // zwei Wege, ohne Echo
 ```
@@ -678,7 +703,7 @@ Die Tastenbelegung ist eine Liste aus Taste, Befehl und Kontext:
 
 ### 8.3 Menüs, Befehlsleiste, Kontextmenü, Drag & Drop
 
-- **Menüs** sind eine Liste von Befehls-IDs. Jeder Eintrag bindet an eine `Action` (Text, Tastenkürzel, aktiv/inaktiv), die scala-jfx bereitstellt (§15.2).
+- **Menüs** sind eine Liste von Befehls-IDs. Jeder Eintrag bindet an eine `Action` (Text, Tastenkürzel, aktiv/inaktiv), die scala-ee-ui-javafx bereitstellt (§15.2).
 - **Befehlsleiste** ist die Projektion der Keymap auf F1 bis F10 für die gerade gehaltenen Modifikatortasten. Sie zeigt mit Umschalt, Alt oder Strg sofort die jeweilige Ebene.
 - **Kontextmenü** besteht aus eigenen Befehlen; wo der `ShellService` es kann, hängt das native Menü des Betriebssystems daran.
 - **Drag & Drop** löst `file.copy` oder `file.move` aus, mit den gezogenen Einträgen als Quelle und dem Ablageort als Ziel. Nach außen (Explorer) geht es über das `Dragboard`.
@@ -704,9 +729,9 @@ AppState
 ```
 
 ```scala
-// jcommander-state – Property-Halter; gespeichert werden genau die Property-Mitglieder
+// jcommander-state – Property-Halter; gespeichert wird, was der JSON-Mapper bindet: die Halter und die Werte der Fallklassen
 final class AppState:
-  val version     = Property(1)
+  val version     = Property(AppState.CurrentVersion)   // 4: 2 Systemsymbole, 3 eigene Werkzeuge, 4 Protokoll der Server
   val settings    = Property(Settings())
   val session     = Property(Session())
   val favorites   = ListProperty[Favorite]()
@@ -719,7 +744,7 @@ sealed trait LayoutNode                       // "kind": split | panel
 trait ViewState
 
 // jcommander-presentation – bei der Ansichtsart, zu der sie gehört
-@stateKind("list")
+@JsonTypeName("list")
 final class FileListState extends ViewState:
   val location = Property(Location.home)
   val sort     = Property(SortState())
@@ -730,7 +755,7 @@ Regeln:
 
 - **Ein Baum, ein Besitzer.** Der Baum gehört dem App-Thread (ein Thread je Property-Graph). View-Models hängen direkt an seinen Properties; die Oberfläche erreicht ihn nur über die Brücke (§15.1).
 - **Flüchtiges gehört nicht hinein:** Verzeichnisinhalte, Markierungen, laufende Aufträge, Caches, Geheimnisse.
-- **Polymorphie über `kind`.** Die Zuordnung von Diskriminator und Klasse kommt aus Reflection (`subtypesOf[ViewState]` plus Annotation). Eine neue Ansichtsart erweitert das Format, ohne dass der Codec sie kennt.
+- **Polymorphie über `kind`.** Der JSON-Mapper findet die Unterklassen über Reflection (`subtypesOf[ViewState]`), den Namen gibt `@JsonTypeName`. Eine neue Ansichtsart erweitert das Format, ohne dass der Codec sie kennt.
 
 ### 9.2 Speichern und Laden
 
@@ -756,22 +781,21 @@ trait StateCodec:
   def merge(json: String, into: AppState): Unit
 ```
 
-Bis `scala-ee-json-mapper` existiert, implementiert `jcommander-state` den Port mit einem kleinen, reflection-getriebenen Codec nach dem Muster des JSON-Piloten in `scala-ee-property`. Er hält dieselben Regeln ein, damit sich **das Dateiformat beim Umstieg nicht ändert**; Golden-Files sichern das ab (§14). Der Umstieg ist dann der Austausch einer Bean.
+`JsonStateCodec` implementiert den Port mit `scala-ee-json-mapper` (seit 2026-12-08; davor ein reflection-getriebener Übergangs-Codec mit eigenem JSON-Baum). **Das Dateiformat blieb beim Umstieg gleich**; Golden-Files sichern das ab (§14). Einzige Abweichung: `None` steht jetzt als `null` in der Datei (der Mapper schreibt standardmäßig alles, damit ein Mischen veraltete Werte überschreibt).
 
-Was JCommander vom Mapper braucht:
+Wie der Codec den Mapper einsetzt:
 
-1. Abbildung von Klassen mit `Property`-, `ListProperty`-, `SetProperty`- und `MapProperty`-Mitgliedern.
-2. **Mischen in bestehende Objekte** statt Neuaufbau.
-3. Polymorphie über einen Diskriminator, aufgelöst über Reflection.
-4. Toleranz gegenüber unbekannten Feldern und unbekannten `kind`-Werten (Datei einer neueren Version).
-5. Enums als Namen, `Option`, verschachtelte Objekte, stabile Feldreihenfolge, lesbare Einrückung.
-6. Registrierbare Konverter für Wertklassen (`Location` ⇄ URI, `KeyChord` ⇄ `"Ctrl+Shift+F"`).
+1. **Mapper:** `JsonMapper.builder.access(AccessControl.permitAll)`, Typschlüssel `kind` statt `@type`, `typeKeyEverywhere(true)`, damit `kind` auch dort steht, wo erst eine Ansichtsart bekannt ist.
+2. **Schreiben:** `mapper.write(state).render(2)`: alle gebundenen Mitglieder in Deklarationsreihenfolge, zwei Leerzeichen Einrückung.
+3. **Laden:** Migrationen auf dem `Json`-Baum (`StateMigration`, §9.2), dann `prepare` und `apply`: Mischen in die bestehenden Objekte in einem `Property.batch`, Bindungen bleiben bestehen.
+4. **Toleranz:** Unbekannte Felder ignoriert der Mapper. Was er ablehnt (unbekannte `kind`-Werte einer neueren Version, falsche Typen, fehlende Pflichtfelder), entfernt der Codec mit dem kleinsten umgebenden Objekt aus dem Dokument und bereitet erneut vor; der Rest der Datei lädt, der abgelehnte Wert behält seine Vorgabe. Nur eine Datei, die kein JSON-Objekt ist, gilt als defekt.
+5. **Wertklassen** als `JsonCodec`: `Location` ⇄ URI, `SplitOrientation` ⇄ `horizontal`/`vertical`.
 
 ### 9.4 Beispiel
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "settings": {
     "general":    { "locale": "de", "theme": "system", "restoreSession": true },
     "panels":     { "showHidden": false, "foldersFirst": true },
@@ -822,15 +846,29 @@ trait ViewerMode:
 
 Der Modus „Archivinhalt" der Vorlage ist hier keine eigene Darstellung: Er zeigt die gewöhnliche Listenansicht auf der `archive:`-Location.
 
-Der **Editor** nutzt `CodeArea`/`RichTextArea` aus `jfx.incubator.richtext`, gekapselt in einem scala-jfx-Modul (§15.2), damit Änderungen der Incubator-API an einer Stelle aufgefangen werden. Speichern läuft über die `ContentSource` zurück ins virtuelle Dateisystem. Fällt das Incubator-Modul aus (§17, Nr. 4), bleibt `TextArea` als Rückfall.
+Der **Editor** nutzt `CodeArea`/`RichTextArea` aus `jfx.incubator.richtext`, gekapselt in `scala-ee-ui-javafx-richtext` (§15.2), damit Änderungen der Incubator-API an einer Stelle aufgefangen werden. Speichern läuft über die `ContentSource` zurück ins virtuelle Dateisystem. Fällt das Incubator-Modul aus (§17, Nr. 4), bleibt `TextArea` als Rückfall.
 
 ---
 
 ## 11. Suche & Terminal
 
-**Suche.** Eine Suche ist ein Job über das virtuelle Dateisystem und läuft damit auch in Archiven und auf SFTP. Die Anfrage enthält Namensmuster (Glob oder Regex), Ausschlüsse, Tiefe, Groß-/Kleinschreibung und hat Platz für Inhalts-, Größen- und Datumsfilter. Ergebnisse strömen in die virtuelle Location `search:<id>` und werden von einer gewöhnlichen Listenansicht gezeigt – im Suchdialog oder als Tab.
+**Suche.** Eine Suche ist ein Job über das virtuelle Dateisystem und läuft damit auch in Archiven und auf SFTP. Die Anfrage enthält Namensmuster (Glob oder Regex), Ausschlüsse, Tiefe, Groß-/Kleinschreibung sowie Inhalts-, Größen- und Datumsfilter. Ergebnisse strömen in die virtuelle Location `search:<id>` und werden von einer gewöhnlichen Listenansicht gezeigt – im Suchdialog oder als Tab.
 
-**Terminal.** Stufe 1 startet ein externes Terminal im aktuellen Ordner (`TerminalService`). Stufe 2 ist die Ansichtsart `terminal`: Ein PTY aus der nativen Bibliothek (ConPTY, `forkpty`) speist ein Terminal-Control, das als eigenes scala-jfx-Modul entsteht. Das ist der größte Einzelbaustein und steht deshalb am Ende (§16).
+Umsetzung:
+
+| Baustein | Modul | Aufgabe |
+| --- | --- | --- |
+| `SearchRequest`, `SearchFilter`, `SearchMatcher` | `domain` | Anfrage und ihre kompilierte Form. Glob-Muster vergleichen den ganzen Namen, mehrere werden mit `;` getrennt, und ein Glob ohne Platzhalter sucht als Teilstring. Regex sucht innerhalb des Namens. Ausschlüsse sind Globs (`target, .git`), deren Treffer weder gemeldet noch durchsucht werden. Größen- und Datumsfilter wirken auf die Metadaten des Listings. Der Inhaltsfilter (`SearchFilter.Content`) lässt nur Dateien zu; `TextFinder` liest sie in Blöcken von 64 KiB als UTF-8 (fehlerhafte Bytes ersetzt, also auch Binärdateien) und findet den Text auch über Blockgrenzen, Groß-/Kleinschreibung wie beim Namen. |
+| `SearchService` / `DefaultSearchService` | `core` | Durchläuft das VFS auf virtuellen Threads in Tiefensuche. Symlinks auf Ordner werden nicht verfolgt; unlesbare Unterordner werden übersprungen. Treffer gehen gebündelt an den AppThread (alle 100 ms oder 500 Treffer), und `VfsChanged(search:<id>, Refreshed)` wird gedrosselt (300 ms) gemeldet. `SearchJob` macht Zustand, Treffer, den aktuell durchsuchten Ordner, die Zahl der durchsuchten Ordner und den Fehler beobachtbar. Mit Inhaltsfilter liest der Dienst die Kandidaten eines Ordners erst nach dessen Listing, über `MountManager.withSession`; unlesbare Dateien zählen nicht als Treffer. Meldungen des Änderungsbusses (§6.5) lösen eine Neuprüfung der betroffenen Treffer aus: Gelöschte verschwinden, geänderte bekommen neue Metadaten. Umbenannte und verschobene Treffer wandern mit: Der Dienst hört über `JobManager.onFinished` die Quell- und Zielorte jeder beendeten Umbenennung oder Verschiebung (`SearchMoves`), bevor deren Änderungen auf den Bus gehen, und prüft dann zuerst den neuen Ort – auch für Treffer unterhalb eines verschobenen Ordners. |
+| `Job`, `JobManager.show`/`hide` | `core` | Die Jobleiste (§10) zeigt neben Dateioperationen auch Suchen: `start` blendet den Job ein, `release` aus. Eine Suchzeile hat keinen bekannten Umfang, daher läuft der Balken unbestimmt, bis sie endet; daneben stehen Treffer und Ordner. „Abbrechen“ hält die Suche an. Suchen zählen nicht zu `JobManager.active`, blockieren also das Beenden nicht. |
+| `SearchVfsProvider` | `core` | Schema `search`, nur lesend. Listet die Treffer eines Jobs mit gesetztem `Entry.origin` (§4.1). Der Name der Wurzel ist das Etikett der Suche (`*.scala in jcommander`); die Listenansicht nimmt ihn bei virtuellen Wurzeln als Tab-Titel. Schreibende Operationen antworten `Unsupported`. |
+| `SearchCommands` (`search.open`) | `core` | Öffnet den Dialog am Ort der aktiven Ansicht. In einer Ergebnisliste beginnt die neue Suche im ursprünglichen Suchordner (`SearchService.startFolder`). |
+| `SearchDialog` (Port) / `FxSearchDialog` | `core` / `ui` | Nicht modaler Dialog nach dem Design „Dateien suchen“; es ist immer höchstens einer offen. |
+| `SearchModel` | `presentation` | View-Model des Dialogs ohne JavaFX: Formular, Statuszeile, Ergebniszeilen mit Ort relativ zur Suchwurzel, Verlauf der Muster und Ausschlüsse in `HistoryState`. Die weiteren Filter (Enthält, Größe von–bis in B/KiB/MiB/GiB, Geändert: heute, 7 Tage, 30 Tage, 12 Monate, älter als ein Jahr) sind eingeklappt; zugeklappt nennt der Umschalter die Zahl der gesetzten Filter. Datumsbereiche zählen ab dem Start der Suche. „Als Tab öffnen“ behält den Job, „Gehe zur Datei“ navigiert das Panel zum Ordner des Treffers – steht das Panel auf einem Ergebnis-Tab, in einem neuen Tab. Der Dialog hält seine Suche (`SearchService.hold`), solange er sie zeigt. |
+
+Ein Ergebnis-Tab zeigt in der Listenansicht zusätzlich die Spalte „Ort“ (absoluter Ordner). Weil Suchjobs nur im Speicher leben, verwirft `PanelHandle.initializeTabs` beim Start Tabs mit virtueller Wurzel, und die Sortierung eines Ergebnis-Tabs wird nicht in `folderSorts` gemerkt (die Nummern beginnen in jeder Sitzung neu). Eine Suche lebt, solange der Dialog sie hält oder ein Tab irgendeines Panels `search:<id>` zeigt; `DefaultSearchService` beobachtet dazu die Orte aller Tabs. Endet beides – Dialog zu, letzter Ergebnis-Tab geschlossen oder zu einem Ordner weitergegangen –, wird sie freigegeben: Sie hält an, verschwindet aus der Jobleiste, und ihre Treffer werden vergessen. Das Design zeigt den Dialog zugeklappt („Suche (Alt+F7)“) und mit aufgeklappten Filtern („Suche · weitere Filter“).
+
+**Terminal.** Stufe 1 startet ein externes Terminal im aktuellen Ordner (`TerminalService`). Stufe 2 ist die Ansichtsart `terminal`: Ein PTY aus der nativen Bibliothek (ConPTY, `forkpty`) speist ein Terminal-Control, das in `scala-ee-ui-javafx-terminal` liegt. Das ist der größte Einzelbaustein und steht deshalb am Ende (§16).
 
 ---
 
@@ -843,7 +881,7 @@ Der **Editor** nutzt `CodeArea`/`RichTextArea` aus `jfx.incubator.richtext`, gek
 - **Mehrere Implementierungen** kommen über `Instance[T]`: `VfsProvider`, `ArchiveBackend`, `OperationEngine`, `ViewKind`, `ViewRenderer`, `ViewerMode`, `CommandSet`.
 - **Auswahl je Betriebssystem** läuft über `@Candidate` und Produzenten (§5.3), nicht über `@Alternative`.
 - **Vielfach vorkommende, zustandsbehaftete Objekte sind keine Beans.** View-Models, Jobs und VFS-Sitzungen entstehen über Fabrik-Beans.
-- **CDI endet an der Fensterwurzel.** scala-jfx-Komponenten sind keine Beans. `Main` holt die Dienste aus dem Container und stellt sie an der Wurzelkomponente über `Context[A]` bereit; darunter gilt die Komponenten-DI von scala-jfx.
+- **CDI endet an der Fensterwurzel.** scala-ee-ui-Komponenten sind keine Beans. `Main` holt die Dienste aus dem Container und stellt sie an der Wurzelkomponente über `Context[A]` bereit; darunter gilt die Komponenten-DI von scala-ee-ui.
 - **Events sind grob und laufen auf dem App-Thread.** Aus Hintergrund-Threads wird mit `fireAsync` und dem `ExecutionContext` des App-Thread gefeuert. Hochfrequenter Fortschritt geht nicht über Events, sondern gedrosselt direkt ins View-Model.
 - **Tests** ersetzen Beans über `@Alternative @Priority` und das `CdiTestKit`.
 
@@ -874,7 +912,13 @@ Adapter übersetzen technische Fehler (`IOException`, Win32-Fehlercodes, SSH-Sta
 
 ### 12.5 Internationalisierung
 
-Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Formatiert wird erst in der Oberfläche über den `I18nRuntime` von scala-jfx. Jedes Modul mit Oberfläche bringt seinen Katalog mit; Deutsch und Englisch sind von Anfang an vollständig, ein Test prüft die Schlüssel beider Kataloge.
+Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Formatiert wird erst in der Oberfläche über den `I18nRuntime` von scala-ee-ui. Die Quelltexte sind englische `i18n"..."`-Nachrichten; jede weitere Sprache ist ein `object` mit `Translation` in `jcommander-ui` (`ui/i18n`), gelistet in `Languages.all`: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch (Brasilien), Schwedisch, Türkisch, Tschechisch, Russisch, Ukrainisch, Japanisch, Koreanisch und Chinesisch (vereinfacht). Die Übersetzungen sind Scala-Code und liegen damit ohne Ressourcenbündel im Native Image.
+
+- **Sprachwahl:** Die Einstellung `general.locale` steht standardmäßig auf `system` und folgt dann der Anzeigesprache des Systems (gleiche Sprache, auch mit anderer Region; Chinesisch nur in vereinfachter Schrift), sonst Englisch. Im Einstellungsdialog steht „Systemstandard (…)“ vor den Sprachen, jede in ihrem eigenen Namen. Datum und Zahlen formatiert die Sprache der Oberfläche; spricht das System dieselbe Sprache, behält es seine Region (`GeneralSettings.formatLocale`).
+- **Mehrzahl:** `{count|# Eintrag|# Einträge}` wählt die Wortform über eine `PluralRule`. Russisch, Ukrainisch, Polnisch und Tschechisch haben drei Formen, Japanisch, Koreanisch und Chinesisch eine; die Regeln dafür übergibt `Languages` dem `I18nResolver`, weil scala-ee-ui nur Germanisch/Romanisch mitbringt.
+- **Was nicht übersetzt wird:** technische Einzelheiten aus Adaptern und Parsern (`detail`, `reason`), Einheitenzeichen (KiB, MiB, MB) und die eingebauten Texte der JavaFX-Controls (etwa das Kontextmenü eines Textfelds), die der Sprache des Betriebssystems folgen.
+- **Rechts nach links:** Arabisch und Hebräisch fehlen bewusst. JavaFX könnte die Oberfläche über `NodeOrientation` spiegeln, aber die Bedeutung von links und rechts (Panels, „Nach rechts kopieren“, Vergleichsansicht) hängt an der Bildschirmseite; eine RTL-Sprache braucht dafür eine eigene Entscheidung.
+- **Tests:** `UiTextsSpec` prüft, dass jede Sprache genau die Nachrichten übersetzt, die Deutsch übersetzt, mit den Platzhaltern der englischen Quelle und der richtigen Zahl an Wortformen, dass alle Befehle, Enums und Domänenmeldungen übersetzt sind und dass `nativeImageLocales` in build.sbt jede Sprache enthält.
 
 ### 12.6 Sicherheitsregeln
 
@@ -890,7 +934,8 @@ Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Format
 3. JavaFX startet. Auf dem App-Thread entsteht der Zustandsbaum, die Datei wird hineingemischt, der Plattform-Modus als unveränderlicher Schnappschuss festgehalten.
 4. Backends werden beim ersten Bedarf ausgewählt (§5.3).
 5. Fenster und Layoutbaum werden aus der Sitzung aufgebaut; jede Ansicht lädt ihren Inhalt als Task.
-6. Beim Beenden: Rückfrage bei laufenden Aufträgen, Zustand speichern, Mounts schließen, Container schließen.
+6. Ist das Fenster sichtbar und gibt es weder einen Stempel noch einen Schlüssel noch Testzeit, öffnet sich der Lizenzdialog; ohne Lizenz endet das Programm (§18).
+7. Beim Beenden: Rückfrage bei laufenden Aufträgen, Zustand speichern, Mounts schließen, Container schließen.
 
 ---
 
@@ -901,9 +946,11 @@ Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Format
 lazy val domain       = module("domain")
 lazy val spi          = module("spi").dependsOn(domain)
 lazy val state        = module("state").dependsOn(spi)
-lazy val core         = module("core").dependsOn(spi, state)
+lazy val licensing    = module("licensing")                         // nur JDK (§18)
+lazy val licenseTool  = module("license-tool").dependsOn(licensing) // Werkzeug des Verkäufers, nicht ausgeliefert
+lazy val core         = module("core").dependsOn(spi, state, licensing)
 lazy val presentation = module("presentation").dependsOn(core)      // kein JavaFX
-lazy val ui           = module("ui").dependsOn(presentation)        // + scala-jfx-controls, scala-ee-property-javafx
+lazy val ui           = module("ui").dependsOn(presentation)        // + scala-ee-ui-javafx-controls, scala-ee-property-javafx
 lazy val viewer       = module("viewer").dependsOn(ui)
 lazy val app          = module("app")
   .dependsOn(viewer, vfsLocal, vfsArchive, vfsSftp, platformPortable)
@@ -911,11 +958,14 @@ lazy val app          = module("app")
   .settings(cdiApplication := true)                                 // nur hier
 ```
 
-- **Versionen** der Familien-Snapshots (CDI, Reflection, Property, scala-jfx) werden an einer Stelle festgelegt; `scala-ee-property` ist bisher nicht veröffentlicht und kommt wie die anderen über `publishLocal`. Das Brückenmodul `scala-ee-property-javafx` trägt die Version von `scala-ee-property` und kommt mit ihm. Seine JavaFX-Abhängigkeit ist `Provided`; Version und Plattform-Classifier bestimmt JCommander.
+- **Versionen** der Familien-Snapshots (CDI, Reflection, Property, scala-ee-ui) werden an einer Stelle festgelegt; `scala-ee-property` ist bisher nicht veröffentlicht und kommt wie die anderen über `publishLocal`. Das Brückenmodul `scala-ee-property-javafx` trägt die Version von `scala-ee-property` und kommt mit ihm. Seine JavaFX-Abhängigkeit ist `Provided`; Version und Plattform-Classifier bestimmt JCommander.
 - **Native Bibliothek:** Ein sbt-Task ruft CMake auf und legt das Ergebnis unter `native/<os>-<arch>/` in die Paketierung. Geladen wird aus dem Verzeichnis neben der Anwendung oder aus einem per System-Property gesetzten Pfad.
-- **JVM-Paket:** jpackage-Abbild mit der nativen Bibliothek im Anwendungsverzeichnis.
-- **Native Image:** Der vorhandene `nativeImage`-Task wandert nach `jcommander-app`. `reachability-metadata.json` enthält Ressourcen (CSS, Kataloge, Standard-Keymap) und den `foreign`-Abschnitt (§5.5).
-- **CI:** `cdiValidate` und Tests auf allen Betriebssystemen; native Bibliothek, FFM-Tests und Native-Image-Start auf Windows.
+- **Auslieferung nur als Native Image** (Entscheidung 2026-12-08): Jedes System bekommt eine native Programmdatei aus GraalVM Native Image, ohne Java-Laufzeit. Ein JVM-Paket (jpackage) gibt es nicht mehr. Gebaut wird auf dem jeweiligen System, denn Native Image kann nicht für ein fremdes System übersetzen.
+- **Anwendungssymbol:** „JC“ in Messing auf Graphit, gezeichnet in `packaging/icons/build-icons.mjs` (Node und `rsvg-convert`). Daraus entstehen `jcommander.svg`, eine macOS-Variante auf dem kleineren Raster, PNGs von 16 bis 512 Pixeln (Linux, Fenster), `jcommander.ico` mit 16 bis 256 Pixeln (Windows) und `jcommander.icns` mit 16 bis 1024 Pixeln samt @2x (macOS). Alle Fenster, Dialoge eingeschlossen, bekommen es über `FxRuntime.launch(..., icons = …)` von scala-ee-ui. Unter Windows steckt es zusätzlich als Ressource in der EXE (`project/WindowsResources.scala`).
+- **Native Image:** `sbt nativeImage` baut mit dem `native-image` der GraalVM, die sbt ausführt, nach `target/native-image`: die Programmdatei, die Bibliotheken, die Native Image danebenlegt (AWT), und unter Windows x64 die native Bibliothek. JavaFX ist statisch gelinkt (`jfx-static-libs` für Windows x64, Linux x64/AArch64 und macOS). Unter Windows ist die EXE ein GUI-Programm ohne Konsolenfenster (`/SUBSYSTEM:WINDOWS`) und trägt das Symbol. Die `reachability-metadata.json` von `jcommander-app` nennt die Ressourcen (CSS, JSON wie die Standard-Keymap, Bilder, Reflection-Metadaten der scala-ee-Familie); den `foreign`-Abschnitt erzeugt `platform-windows` (§5.5). Datums- und Zahlenformate des JDK trägt das Native Image nur für die Sprachen der Oberfläche (`-H:IncludeLocales` aus `nativeImageLocales` in build.sbt, §12.5). Backends, die im Native Image nicht tragen, treten dort zurück (`NativeImage.running`): die Shell-Symbole über Swing unter Windows (die native Bibliothek liefert dieselben) und alles mit AWT unter macOS, wo Native Image AWT noch nicht unterstützt.
+- **Installer:** `sbt installer` führt erst den Rauchtest des Native Image aus und baut dann den Installer des Systems, auf dem der Build läuft, nach `target/installer` (`project/Installers.scala`). Unter Windows ist das ein MSI mit WiX Toolset 7 aus `packaging/windows/JCommander.wxs`: Installation pro Maschine nach „Programme\JCommander“, wählbarer Ordner, Startmenü- und Desktop-Verknüpfung, Eintrag unter „Apps“ mit Symbol, Upgrade über einen festen `UpgradeCode`. Die Visual-C++-Laufzeit, gegen die die EXE gelinkt ist (`vcruntime140`, `msvcp140`), liegt aus dem Redist-Ordner von Visual Studio daneben, damit kein Redistributable installiert sein muss. Unter macOS entsteht `JCommander.app` (Info.plist, `.icns`, ad hoc signiert) in einem DMG über `hdiutil`. Unter Linux entstehen ein DEB (`dpkg-deb`) und/oder ein RPM (`rpmbuild`) nach `/opt/jcommander`, mit `jcommander` im PATH, Menüeintrag und Symbolen im hicolor-Thema. `-Djcommander.packageVersion=…` setzt die Paketversion.
+- **Rauchtest:** `JCommander --smoke-test <Ordner>` startet ohne Fenster den Container, listet den Ordner, fragt ein Dateisymbol ab und kopiert eine Datei über die lokale Engine. Unter Windows muss die Kopie über die native Engine laufen und ein Systemsymbol kommen, sonst schlägt der Test fehl. `sbt nativeImageSmoke` baut das Native Image und führt den Test aus; auf der JVM läuft er als `SmokeTestSpec`.
+- **CI:** `cdiValidate` und Tests auf allen Betriebssystemen; native Bibliothek, FFM-Tests, Native Image und Installer je System auf diesem System.
 
 ---
 
@@ -924,21 +974,22 @@ lazy val app          = module("app")
 | Ebene | Gegenstand | Mittel |
 | --- | --- | --- |
 | **Domäne** | Sortierung, Pfadlogik, Konfliktregeln, Auswahl | Reine Unit-Tests |
-| **Port-Verträge** | Jeder Port hat eine abstrakte Suite in `jcommander-spi-testkit` | Jede Implementierung besteht dieselbe Suite: lokal, Archiv, SFTP gegen einen eingebetteten Testserver; NIO-, Stream-, Win32- und Shell-Engine. **Das sichert die Gleichwertigkeit der Modi.** |
+| **Port-Verträge** | Jeder Port hat eine abstrakte Suite in `jcommander-spi-testkit` | Jede Implementierung besteht dieselbe Suite: lokal, Archiv, SFTP, WebDAV und S3 gegen eingebettete Testserver, SMB gegen einen Server im Speicher; NIO-, Stream-, Win32- und Shell-Engine. **Das sichert die Gleichwertigkeit der Modi.** |
 | **Kern** | Workspace, Befehle, Aufträge, Entscheidungsgedächtnis | `CdiTestKit`, `MemoryVfs`, deterministischer `AppThread`, geskriptete `Interaction` |
 | **Präsentation** | View-Models | Ohne JavaFX und ohne Display; der Property-Graph läuft auf dem Test-Thread |
 | **Brücke** | `scala-ee-property-javafx` | Tests in scala-ee-property, ohne Toolkit und Display (nur `javafx-base`): jede Schrittart einer Listenänderung, kein Echo bei Zwei-Wege-Bindung, Freigabe beim Schließen des `FxScope`, Lecktests nach dem Muster des Kerns. Das Zusammenspiel mit echten Controls prüft JCommander (Durchstich 0 c) |
-| **Oberfläche** | Wenige Tests je Ansicht | FX-Tests von scala-jfx (brauchen ein Display) |
+| **Oberfläche** | Wenige Tests je Ansicht | FX-Tests von scala-ee-ui (brauchen ein Display) |
 | **Zustand** | Format und Migrationen | Golden-Files für `config.json` |
 | **Nativ** | C++-Tests; FFM-Durchstich aus Scala | Windows-CI |
-| **Native Image** | Start, Listing, eine Kopie über die native Engine | Rauchtest |
+| **Native Image** | Start, Listing, eine Kopie über die native Engine, Ed25519 und HMAC, Testzeit, Stempel, Build-Kennung | Rauchtest |
+| **Lizenz** | Schlüssel, Fälschung, Ablauf, Sperre, Testzeit mit Uhr und gelöschter Ablage, Stempel | `LicensingSpec` (§18) |
 | **Konsistenz** | Befehls-IDs, Keymap, Kataloge | Reflection-basierter Test (§12.2) |
 
 ---
 
 ## 15. Erweiterungen an den Bibliotheken
 
-JCommander braucht Bausteine, die es in den Bibliotheken heute nicht gibt. Sie entstehen dort, wo sie hingehören – generisch, mit Tests und einem Abschnitt im Architekturdokument der jeweiligen Bibliothek: die Brücke zu JavaFX in scala-ee-property (§15.1), die UI-Bausteine in scala-jfx (§15.2). Die beiden Bibliotheken kennen einander auch danach nicht.
+JCommander braucht Bausteine, die es in den Bibliotheken heute nicht gibt. Sie entstehen dort, wo sie hingehören – generisch, mit Tests und einem Abschnitt im Architekturdokument der jeweiligen Bibliothek: die Brücke zu JavaFX in scala-ee-property (§15.1), die UI-Bausteine in scala-ee-ui (§15.2). Die beiden Bibliotheken kennen einander auch danach nicht.
 
 ### 15.1 Das Brückenmodul `scala-ee-property-javafx`
 
@@ -948,9 +999,9 @@ Das Modul gibt es noch nicht; es entsteht als Erstes (Phase 0 und 1), und zwar i
 | --- | --- |
 | **Ort** | Repository von scala-ee-property, Verzeichnis `javafx/`, Artefakt `scala-ee-property-javafx`, Package `com.anjunar.scalaee.property.javafx` |
 | **Plattformen** | Nur die JVM-Zeile; sie läuft auch im GraalVM Native Image. Scala.js und Scala Native bekommen keine Zeile, weil es dort kein JavaFX gibt |
-| **Abhängigkeiten** | Der Kern `scala-ee-property` und `javafx-base`, Letzteres als `Provided`: Version und Plattform-Classifier bringt die Anwendung mit. Keine Abhängigkeit von scala-jfx, von Controls oder von `javafx-graphics` |
-| **Was unverändert bleibt** | Der Kern hängt weiter nur von der Standardbibliothek ab und behält seine vier Zielplattformen. scala-jfx bleibt frei von scala-ee-property; seine POM-Prüfung (`verifyPom`) gilt unverändert |
-| **Warum dort** | Die Brücke übersetzt die Semantik des Kerns: Schrittarten der Listen, `batch`, `skipPending`, die Zustellung über die Warteschlange. Ändert sich davon etwas, bricht sie im selben Build. Außerdem kann sie jede JavaFX-Anwendung auf scala-ee-property nutzen, auch eine ohne scala-jfx |
+| **Abhängigkeiten** | Der Kern `scala-ee-property` und `javafx-base`, Letzteres als `Provided`: Version und Plattform-Classifier bringt die Anwendung mit. Keine Abhängigkeit von scala-ee-ui, von Controls oder von `javafx-graphics` |
+| **Was unverändert bleibt** | Der Kern hängt weiter nur von der Standardbibliothek ab und behält seine vier Zielplattformen. scala-ee-ui bleibt frei von scala-ee-property; seine POM-Prüfung (`verifyPom`) gilt unverändert |
+| **Warum dort** | Die Brücke übersetzt die Semantik des Kerns: Schrittarten der Listen, `batch`, `skipPending`, die Zustellung über die Warteschlange. Ändert sich davon etwas, bricht sie im selben Build. Außerdem kann sie jede JavaFX-Anwendung auf scala-ee-property nutzen, auch eine ohne scala-ee-ui |
 | **Thread** | Ein Thread je Property-Graph, wie im Kern; für die Oberfläche ist das der FX Application Thread. Jede Anbindung prüft ihn beim Anlegen und vor jeder Lieferung an JavaFX über ihren `FxScope`; ein Schreibzugriff aus einem fremden Thread scheitert so beim Schreibenden. Die Brücke wechselt nie selbst den Thread |
 | **Lebenszyklus** | Jede Anbindung gehört einem `FxScope` und endet mit ihm |
 | **Inhalt** | Nur Verbindung. Keine Umrechnung, keine Formatierung, kein Zustand – das gehört als `computed` ins View-Model |
@@ -963,7 +1014,7 @@ lazy val javafxMatrix = projectMatrix
   .dependsOn(coreMatrix)
   .settings(
     name := "scala-ee-property-javafx",
-    libraryDependencies += "org.openjfx" % "javafx-base" % javafxV % Provided classifier javafxPlatform  // OpenJFX 25 wie scala-jfx
+    libraryDependencies += "org.openjfx" % "javafx-base" % javafxV % Provided classifier javafxPlatform  // OpenJFX 25 wie scala-ee-ui
   )
   .jvmPlatform(scalaVersions = Seq(scalaV), settings = jvmSettings)   // keine JS- und keine Native-Zeile
 ```
@@ -984,12 +1035,12 @@ trait FxScope:
   def report(error: Throwable): Unit                      // Fehler eines Controls beim Aktualisieren
 
 object FxScope:
-  def manual(): FxScope & AutoCloseable                   // Erzeuger-Thread als Graph-Thread; für Tests und Code ohne scala-jfx
+  def manual(): FxScope & AutoCloseable                   // Erzeuger-Thread als Graph-Thread; für Tests und Code ohne scala-ee-ui
 ```
 
 ```scala
 // jcommander-ui, Package com.anjunar.jcommander.ui.bridge – die Klebeschicht:
-// die einzige Stelle, die scala-jfx und die Brücke zusammensteckt
+// die einzige Stelle, die scala-ee-ui und die Brücke zusammensteckt
 given componentScope(using c: AbstractComponent, errors: UiErrorHandler): FxScope with
   def own(s: Subscription): Unit = c.addSubscription(s)
   def checkThread(): Unit        = FxThreadGuard.requireFxThread("bridge")
@@ -1002,7 +1053,7 @@ given componentScope(using c: AbstractComponent, errors: UiErrorHandler): FxScop
 
 | Weg | Wofür | Am Aufrufort |
 | --- | --- | --- |
-| **Lesen** | Modell → Control. scala-jfx nimmt an vielen Stellen schon beliebige Quellen über Typklassen an (`TextValue`, `FxBooleanSource`, `FxDoubleSource`, `FxIntSource`), darunter `ObservableValue` von `Boolean`, `Int`, `Double` und `String` sowie von allem mit `TextValue`. Genau das liefert `asObservable`; Instanzen für `ReadOnlyProperty` braucht es dafür nicht | `when(model.loading.asObservable) { … }`, `label(model.title.asObservable)` |
+| **Lesen** | Modell → Control. scala-ee-ui nimmt an vielen Stellen schon beliebige Quellen über Typklassen an (`TextValue`, `FxBooleanSource`, `FxDoubleSource`, `FxIntSource`), darunter `ObservableValue` von `Boolean`, `Int`, `Double` und `String` sowie von allem mit `TextValue`. Genau das liefert `asObservable`; Instanzen für `ReadOnlyProperty` braucht es dafür nicht | `when(model.loading.asObservable) { … }`, `label(model.title.asObservable)` |
 | **Listen und zwei Wege** | Wo die DSL eine `ObservableList` oder eine beschreibbare JavaFX-Property verlangt: `tableView`, `listView`, `foreach`, `dynamic`, `bindText`, `bindValue`, `bindSelected`, `bindSelectedItem` | `model.rows.asObservableList`, `model.filter.asFxProperty` |
 | **Rückrichtung** | Control → Modell: Werte, die im Control entstehen und die das Modell kennen soll: Fokus, Fenstergröße, Teilerposition, Scrollposition | `model.width.follow(stage.widthProperty)` |
 
@@ -1037,11 +1088,11 @@ Alle Elemente nehmen ihren Besitzer als Kontext (`using FxScope`). Im Renderer k
 | `Moved` | Entfernt und hinzugefügt |
 | `Permuted` | Permutation (`nextPermutation`) |
 
-**Später möglich:** scala-jfx könnte die DSL-Eingänge, die heute fest eine `ObservableList` oder eine JavaFX-Property verlangen, auf Quell-Typklassen umstellen, wie `when` es schon tut. Dann entfiele der Adapter am Aufrufort (`tableView(model.rows)`). Die Instanzen für `ReadOnlyProperty` könnte aber weder scala-jfx liefern (es kennt scala-ee-property nicht) noch die Brücke (sie kennt scala-jfx nicht), sondern nur eine Klebeschicht. Das ändert `scala-jfx-core` und `scala-jfx-controls` und ist deshalb ein eigener Schritt (§17, Nr. 9).
+**Später möglich:** scala-ee-ui könnte die DSL-Eingänge, die heute fest eine `ObservableList` oder eine JavaFX-Property verlangen, auf Quell-Typklassen umstellen, wie `when` es schon tut. Dann entfiele der Adapter am Aufrufort (`tableView(model.rows)`). Die Instanzen für `ReadOnlyProperty` könnte aber weder scala-ee-ui liefern (es kennt scala-ee-property nicht) noch die Brücke (sie kennt scala-ee-ui nicht), sondern nur eine Klebeschicht. Das ändert `scala-ee-ui-core` und `scala-ee-ui-javafx-controls` und ist deshalb ein eigener Schritt (§17, Nr. 9).
 
-### 15.2 Erweiterungen an `scala-jfx`
+### 15.2 Erweiterungen an `scala-ee-ui`
 
-Diese Erweiterungen entstehen in scala-jfx und bleiben in der JavaFX-Welt: Ihre Signaturen nehmen `ObservableValue`, `ObservableList` und JavaFX-Properties. An das Modell kommen sie über die Brücke (§15.1).
+Diese Erweiterungen entstehen in scala-ee-ui und bleiben in der JavaFX-Welt: Ihre Signaturen nehmen `ObservableValue`, `ObservableList` und JavaFX-Properties. An das Modell kommen sie über die Brücke (§15.1).
 
 | Nr. | Erweiterung | Wofür in JCommander | Ort | Ab Phase |
 | --- | --- | --- | --- | --- |
@@ -1055,17 +1106,18 @@ Diese Erweiterungen entstehen in scala-jfx und bleiben in der JavaFX-Welt: Ihre 
 | 8 | **Bearbeiten in der Zelle** (der native Edit-Modus, dort bisher ausgeklammert) | F2 Umbenennen | `controls` | 2 |
 | 9 | **Drag & Drop und Zwischenablage** als DSL (`dragSource`, `dropTarget`) | Dateien ziehen, auch von und zum Explorer | `core` | 2 |
 | 10 | **`TreeView` mit Nachladen**: Kinder beim Aufklappen, `isLeaf` aus dem Modell, Aufklapp-Ereignisse | Baumansicht | `controls` | 5 |
-| 11 | **Rich-Text-Wrapper** für `jfx.incubator.richtext` | Editor, Code-Betrachter | Neues Modul `scala-jfx-richtext` | 4 |
+| 11 | **Rich-Text-Wrapper** für `jfx.incubator.richtext` | Editor, Code-Betrachter | Neues Modul `scala-ee-ui-richtext` | 4 |
 | 12 | **Virtualisierte Kachelansicht** | Vorschaubilder | `controls` | später |
 | 13 | **Terminal-Control** | Eingebettetes Terminal | Neues Modul | später |
 | 14 | **Fensterkopf** (`windowHeader`, `WindowHeaderBar`, `DialogHeader`) auf `HeaderBar`/`StageStyle.EXTENDED` mit austauschbarem OS-Layout (`WindowHeaderLayout.Windows/MacOS/Linux`); `FxRuntime.launch(stageStyle = …)` | Eigene Kopfzeile mit Menü und Dateisuche statt nativer Titelleiste, auch in Dialogen; Systemknöpfe und Fensterverhalten bleiben nativ. `Main` schaltet `javafx.enablePreview` ein; nur die zwischen 25 und 26 gleiche API wird genutzt | `core`, `controls` | 1 |
 | 15 | **Popover** (`PopoverWindow`, `popover`) am Ankerknoten, mit `:showing` am Anker und `showAndWait` | Laufwerksauswahl unter dem Laufwerks-Button (`Interaction.chooseRoot`) | `core` | 1 |
+| 16 | **Segment-Umschalter** (`SegmentedBar[T]`, `segmented`/`segment`): eine Zeile aus ToggleButtons, genau eines gewählt, Wert als `ObjectProperty[T]` | Glob/Regex im Suchdialog (§11) | `controls` | 5 |
 
 Regeln dafür:
 
 - Die Erweiterungen kennen JCommander nicht.
 - Sie nutzen die native Mechanik von JavaFX (`sortPolicy`, `rowFactory`, `TreeItem`, `TabDragPolicy`, `Dragboard`) und bleiben beim Grundsatz „keine eigenen Controls" – einzige Ausnahme ist das Terminal.
-- Rich-Text ist ein **optionales Modul**. `scala-jfx-core` und `scala-jfx-controls` bleiben frei von Drittabhängigkeiten und Incubator-Modulen – auch von scala-ee-property: Die Anbindung an Properties liegt in der Brücke (§15.1).
+- Rich-Text ist ein **optionales Modul**. `scala-ee-ui-core` und `scala-ee-ui-javafx-controls` bleiben frei von Drittabhängigkeiten und Incubator-Modulen – auch von scala-ee-property: Die Anbindung an Properties liegt in der Brücke (§15.1).
 
 ---
 
@@ -1076,7 +1128,7 @@ Die Phasen 3 bis 7 sind Adapter hinter Ports und lassen sich umordnen oder neben
 | Phase | Inhalt | Ergebnis |
 | --- | --- | --- |
 | **0 – Durchstiche** | (a) FFM-Downcall in eine C++-DLL, auf der JVM und im Native Image; (b) Mini-Zustandsbaum mit `scala-ee-property` und Übergangs-Codec; (c) Kern der Brücke `scala-ee-property-javafx` (das Modul in scala-ee-property, der Durchstich in JCommander): eine `ListProperty` mit 100 000 Zeilen in einer `TableView` mit leichten Spalten, dazu eine Zwei-Wege-Bindung ohne Echo; (d) Backend-Auswahl mit `@Candidate` und Produzent unter `cdiValidate`; (e) Incubator-Rich-Text im Native Image | Die fünf größten Risiken sind beantwortet |
-| **1 – Skelett** | Module, CDI-Komposition, Zustand und `config.json`, Workspace mit Layoutbaum und Tabs, Listenansicht auf lokalem VFS im portablen Modus, Befehle, Keymap, Befehlsleiste, Navigation, Markieren, Sortieren, Schnellsuche; Brückenmodul `scala-ee-property-javafx` samt Abschnitt und ADR in scala-ee-property, Klebeschicht in `jcommander-ui`, scala-jfx-Erweiterungen 1–7 | Bedienbarer Commander ohne Operationen |
+| **1 – Skelett** | Module, CDI-Komposition, Zustand und `config.json`, Workspace mit Layoutbaum und Tabs, Listenansicht auf lokalem VFS im portablen Modus, Befehle, Keymap, Befehlsleiste, Navigation, Markieren, Sortieren, Schnellsuche; Brückenmodul `scala-ee-property-javafx` samt Abschnitt und ADR in scala-ee-property, Klebeschicht in `jcommander-ui`, scala-ee-ui-Erweiterungen 1–7 | Bedienbarer Commander ohne Operationen |
 | **2 – Operationen** | `JobManager`, Stream- und NIO-Engine, Konflikte und „für alle", Papierkorb (portabel), Zwischenablage, Drag & Drop, Überwachung, Umbenennen in der Zeile, Favoriten, Laufwerke | Vollwertig lokal, portabel |
 | **3 – Windows nativ** | C++-Bibliothek, `win32`- und `shell`-Engine, Icons, Kontextmenü, Eigenschaften, Zwischenablage mit Ausschneiden, Rechteerhöhung, Laufwerke, Überwachung, Taskleiste | Nativer Modus unter Windows |
 | **4 – Betrachter & Editor** | `ContentSource`, Modi, Editor, Rich-Text-Modul | F3 und F4 für alle Provider |
@@ -1085,7 +1137,7 @@ Die Phasen 3 bis 7 sind Adapter hinter Ports und lassen sich umordnen oder neben
 | **7 – SFTP** | Provider, Profile, Host-Keys, `SecretStore` | Remote vollwertig |
 | **8 – Ausbau** | Eingebettetes Terminal, native Backends für Linux und macOS | – |
 
-Der Umstieg auf `scala-ee-json-mapper` ist an keine Phase gebunden: Er tauscht den Codec hinter `StateCodec`, sobald der Mapper existiert.
+Der Umstieg auf `scala-ee-json-mapper` ist vollzogen (2026-12-08): `JsonStateCodec` ersetzt den Übergangs-Codec hinter `StateCodec`, das Dateiformat blieb gleich (§9.3).
 
 Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als Material, nicht als Struktur.
 
@@ -1098,22 +1150,109 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | Datum | Entscheidung |
 | --- | --- |
 | 2026-12-05 | View-Models stehen direkt auf `scala-ee-property`. JavaFX-Properties werden ausschließlich über ein neu zu bauendes Brückenmodul angebunden (§3.1, §15.1). |
-| 2026-12-05 | Das Brückenmodul entsteht im Repository von scala-ee-property (dort Q-P63, E-P69). Sein Zuschnitt steht dort in Abschnitt 24 und ist entschieden (ADR-P14 angenommen; Q-P64 bis Q-P66 wie empfohlen, E-P72): `scala-ee-property-javafx`, nur JVM, abhängig vom Kern und von `javafx-base`, nicht von scala-jfx. Was scala-jfx-spezifisch ist (Besitzer, Thread-Prüfung, Fehlerweg), steckt eine Klebeschicht in `jcommander-ui` über `FxScope` an (§15.1). |
+| 2026-12-05 | Das Brückenmodul entsteht im Repository von scala-ee-property (dort Q-P63, E-P69). Sein Zuschnitt steht dort in Abschnitt 24 und ist entschieden (ADR-P14 angenommen; Q-P64 bis Q-P66 wie empfohlen, E-P72): `scala-ee-property-javafx`, nur JVM, abhängig vom Kern und von `javafx-base`, nicht von scala-ee-ui. Was scala-ee-ui-spezifisch ist (Besitzer, Thread-Prüfung, Fehlerweg), steckt eine Klebeschicht in `jcommander-ui` über `FxScope` an (§15.1). |
+| 2026-12-05 | SSH über JSch (2.28.9): reine JVM, Agent, OpenSSH-Schlüssel und `known_hosts`; Host-Key-Vertrauen und Passwörter laufen über `Interaction` und `SecretStore` (§4.4, Offen Nr. 2). |
+| 2026-12-05 | Archive über reine JVM-Backends (zip, tar, tar.gz). Packen legt ein leeres Archiv an und füllt es als gewöhnlichen Übertragungsauftrag, Entpacken ist ein Übertragungsauftrag aus dem Archiv heraus (§6, Offen Nr. 3). |
+| 2026-12-05 | Editor und Betrachter nutzen die `CodeArea` aus `jfx.incubator.richtext`, gekapselt im `CodeEditor` von `scala-ee-ui-richtext`. Die Syntaxhervorhebung ist eine eigene, regelbasierte Hervorhebung mit regulären Ausdrücken je Sprache, ohne fremde Engine (§10, Offen Nr. 4). |
+| 2026-12-05 | Das native Fenster-Handle für Taskleiste und Besitzerfenster sucht die native Bibliothek über den Fenstertitel (`FindWindowExW`) (§5.2, Offen Nr. 10). |
+| 2026-12-05 | Mehrere Instanzen: Die erste Instanz hält eine exklusive Sperre auf `config.json.lock` und schreibt als einzige die Sitzung. Weitere Instanzen lesen sie, speichern nicht und zeigen beim Start einen Hinweis. Das Betriebssystem gibt die Sperre auch nach einem Absturz frei (Offen Nr. 6). |
+| 2026-12-05 | Linux und macOS bekommen vorerst keine eigene C++-Bibliothek. Ihre Backends steuern Systemprogramme an (`gio`, `pkexec`, `secret-tool`, `script`, `osascript`, `security`) oder bleiben im reinen JVM (Freedesktop-Papierkorb, Mount-Tabelle, Icon-Themes). Kopieren im Kern und Klonen von Dateien übernimmt `Files.copy` des JDK dort bereits selbst; eine eigene Engine kommt erst, wenn Messungen sie rechtfertigen (§5.2). |
+| 2026-12-08 | Die Oberfläche gibt es in 16 Sprachen, voreingestellt folgt sie der Anzeigesprache des Systems. Übersetzungen sind `Translation`-Objekte im Code statt Ressourcenbündeln; Pluralregeln für slawische und ostasiatische Sprachen liegen in `Languages`. Sprachen, die von rechts nach links laufen, sind zurückgestellt (§12.5). |
+| 2026-12-05 | Kurzliste und Kacheln sind keine eigenen Ansichtsarten, sondern Darstellungen der Listenansicht (`HasDisplayMode`, gespeichert als `display` im Zustand der Liste). So teilen sie Cursor, Markierung, Sortierung und Befehle mit der Tabelle (§7). |
+| 2026-12-08 | Verkauf über den Shop von Anjunar Stack (PayPal). 30 Tage Testzeit, dann Lizenzschlüssel mit Ed25519-Signatur, offline geprüft, ohne Gerätebindung. Persönliche Builds tragen die Lizenz des Käufers als Stempel, jede Programmdatei ihre Build-Kennung. Keine Authenticode-Signatur (§18). |
 
 ### Offen
 
 | Nr. | Thema | Stand |
 | --- | --- | --- |
-| 1 | **Modell des JSON-Mappers** | *Annahme:* `scala-ee-json-mapper` bildet Property-Halter ab und mischt in bestehende Objekte, wie der Pilot in `scala-ee-property`. Trifft das nicht zu, ändert sich der Codec in `jcommander-state`, nicht die übrige Architektur. |
-| 2 | **SSH-Bibliothek** | Offen. Kriterien: Tauglichkeit fürs Native Image, Agent und Schlüsselformate, `known_hosts`. |
-| 3 | **Archiv-Backends** | Offen: reine JVM-Bibliothek, `libarchive` in der nativen Bibliothek oder beides als Backends mit Priorität. Formatabdeckung (RAR, 7z, ISO) vorher prüfen. |
-| 4 | **Rich-Text und Hervorhebung** | `jfx.incubator.richtext` ist ein Incubator-Modul mit beweglicher API; seine Tauglichkeit im Native Image ist ungeprüft (Phase 0). Die Engine für Syntaxhervorhebung ist offen. |
+| 1 | **Modell des JSON-Mappers** | *Bestätigt (2026-12-08):* `scala-ee-json-mapper` bildet Property-Halter ab und mischt in bestehende Objekte; `JsonStateCodec` nutzt ihn, ohne dass sich die übrige Architektur oder das Dateiformat geändert hat. |
+| 2 | **SSH-Bibliothek** | *Entschieden (siehe oben):* JSch. Offen bleibt die Prüfung im Native Image. |
+| 3 | **Archiv-Backends** | *Entschieden (siehe oben):* reine JVM-Backends. `libarchive` bleibt als späteres Backend mit höherer Priorität möglich (RAR, 7z, ISO). |
+| 4 | **Rich-Text und Hervorhebung** | *Entschieden (siehe oben):* `CodeArea` aus `jfx.incubator.richtext` mit eigener Hervorhebung. Die Tauglichkeit im Native Image ist weiter ungeprüft. |
 | 5 | **Shell-Erweiterungen im eigenen Prozess** | Kontextmenü, Eigenschaften und Icon-Handler laden fremde DLLs und können den Prozess mitreißen. Start im eigenen Prozess; das Abfrage-Protokoll (§5.4) erlaubt später einen Hilfsprozess. |
-| 6 | **Mehrere Instanzen** | Offen: Sperrdatei, und nur die erste Instanz schreibt die Sitzung? |
-| 7 | **JavaFX-Versionen** | scala-jfx baut gegen OpenJFX 25, JCommander läuft mit 26. Erweiterungen, die 26er-API brauchen, gehören in die optionalen Module. Die Brücke baut ebenfalls gegen 25 und bindet `javafx-base` nur als `Provided` ein. |
-| 8 | **Windows auf ARM, macOS auf Intel** | FFM im Native Image ist dort nicht als unterstützt dokumentiert: portabler Modus oder JVM-Auslieferung. |
-| 9 | **Brücke: Adapter oder Typklassen** | Start mit den Adaptern der Brücke; was nur gelesen wird, nimmt scala-jfx über seine vorhandenen Quell-Typklassen an. Ob scala-jfx auch `tableView`, `foreach`, `dynamic` und die `bind…`-Funktionen auf Typklassen umstellt, entscheidet sich nach den ersten Ansichten. Die Instanzen für `ReadOnlyProperty` lägen dann in einer Klebeschicht: zunächst in `jcommander-ui`, mit einem zweiten Nutzer in einem kleinen eigenen Modul (§15.1). |
-| 10 | **Fenster-Handle** | JavaFX hat keine öffentliche API für das native Fenster-Handle. Für Taskleiste und Besitzerfenster ist der Weg im Durchstich zu klären. |
+| 6 | **Mehrere Instanzen** | *Entschieden (siehe oben):* Sperrdatei; nur die erste Instanz schreibt die Sitzung. |
+| 7 | **JavaFX-Versionen** | scala-ee-ui baut gegen OpenJFX 25, JCommander läuft mit 26. Erweiterungen, die 26er-API brauchen, gehören in die optionalen Module. Die Brücke baut ebenfalls gegen 25 und bindet `javafx-base` nur als `Provided` ein. |
+| 8 | **Windows auf ARM, macOS auf Intel** | FFM im Native Image ist dort nicht als unterstützt dokumentiert. Da nur das Native Image ausgeliefert wird (2026-12-08), gibt es dort vorerst kein Paket. |
+| 9 | **Brücke: Adapter oder Typklassen** | Start mit den Adaptern der Brücke; was nur gelesen wird, nimmt scala-ee-ui über seine vorhandenen Quell-Typklassen an. Ob scala-ee-ui auch `tableView`, `foreach`, `dynamic` und die `bind…`-Funktionen auf Typklassen umstellt, entscheidet sich nach den ersten Ansichten. Die Instanzen für `ReadOnlyProperty` lägen dann in einer Klebeschicht: zunächst in `jcommander-ui`, mit einem zweiten Nutzer in einem kleinen eigenen Modul (§15.1). |
+| 10 | **Fenster-Handle** | *Entschieden (siehe oben):* Suche über den Fenstertitel in der nativen Bibliothek. |
+
+---
+
+## 18. Lizenzierung
+
+JCommander wird über den Shop von Anjunar Stack verkauft, bezahlt mit PayPal (Entscheidung 2026-12-08). Nach einer Testphase von 30 Tagen braucht das Programm eine Lizenz. Geprüft wird ausschließlich offline: Es gibt weder eine Online-Aktivierung noch eine Bindung an ein Gerät. Jeder Käufer kann einen eigenen Build bekommen, der seine Lizenz als Wasserzeichen trägt. Ausgeliefert wird ohne Authenticode-Signatur, weil das Zertifikat Geld kostet.
+
+### 18.1 Module
+
+| Modul | Inhalt |
+| --- | --- |
+| `licensing` | Reines JDK, ohne JavaFX und CDI: `LicenseKey` und `Ed25519` (Format, Signatur), `LicenseRules` (Ablauf, Sperrliste), `Trial` (Testzeit), `BuildStamp` (Wasserzeichen), `LicenseCheck` (Reihenfolge der Quellen), `BuildInfo` (Build-Kennung), `LicenseConfig` (`license.properties`) |
+| `core` | `LicenseService` (`DefaultLicenseService`) mit `status` und `problem` als Properties, `LicensePlaces` (Ablageorte), der Port `LicenseDialog`, `LicenseCommands` mit dem Befehl `app.license` und der Prüfung beim Start |
+| `ui` | `FxLicenseDialog` (Status, Eingabe des Schlüssels, Kaufen, Version und Build) und der Hinweis „Testversion: noch N Tage“ im Fensterkopf, der den Dialog öffnet |
+| `license-tool` | Das Werkzeug des Verkäufers: Schlüsselpaar, Lizenzschlüssel, persönliche Builds, Prüfung fremder Programmdateien. Es gehört nicht zur Auslieferung |
+
+### 18.2 Lizenzschlüssel
+
+```text
+JC1.<Nutzdaten>.<Signatur>
+```
+
+- Nutzdaten und Signatur sind Base64url ohne Auffüllzeichen.
+- Die Nutzdaten sind UTF-8-Zeilen der Form `feld=wert`: `product=JCommander`, `id` (Lizenznummer, etwa `JC-20261208-7KQ2MX`), `name`, `email`, `issued` (ISO-Datum) und optional `expires` (ISO-Datum, letzter gültiger Tag).
+- Signiert wird mit Ed25519 der ASCII-Text `JC1.<Nutzdaten>`. Im Programm steckt nur der öffentliche Schlüssel (`license.properties`), der private bleibt beim Verkäufer.
+- Ein unbekanntes oder doppeltes Feld macht den Schlüssel ungültig. So nimmt eine ältere Version keinen Schlüssel an, der eine Einschränkung trägt, die sie nicht kennt.
+- Leerraum im Schlüssel zählt nicht, er darf also umbrochen und eingerückt aus einer E-Mail kommen.
+- Der Shop kann Schlüssel mit jeder Ed25519-Implementierung selbst ausstellen (JDK, libsodium, Node `crypto`), wenn er dieses Format einhält.
+- Gesperrte Lizenznummern stehen in `LicenseRules.revoked` und wirken ab der nächsten Version.
+
+### 18.3 Testzeit
+
+- 30 Tage ab dem ersten Start, danach erscheint beim Start ein modaler Dialog mit „Aktivieren“, „Lizenz kaufen“ und „Beenden“. Wer ihn ohne gültige Lizenz schließt, beendet das Programm.
+- Es gibt zwei Ablagen mit demselben Eintrag `1:<Starttag>:<zuletzt gesehener Tag>:<HMAC>`: `trial.dat` neben `config.json` und eine zweite im lokalen Datenordner (`%LOCALAPPDATA%\JCommander`, `~/Library/Preferences/JCommander`, `$XDG_DATA_HOME/jcommander` bzw. `~/.local/share/jcommander`).
+- Es gilt der früheste Starttag und der späteste gesehene Tag. Wird die Uhr zurückgestellt, gibt es keine Tage zurück. Fehlt eine Ablage, wird sie aus der anderen neu geschrieben. Sind alle Ablagen verändert, ist die Testzeit vorbei.
+- `--config` verschiebt diese Orte nicht, eine eigene Konfigurationsdatei setzt die Testzeit also nicht zurück.
+- Grenze der Offline-Prüfung: Wer beide Ablagen löscht, beginnt von vorn. Das ist hingenommen.
+
+### 18.4 Build-Kennung und persönliche Builds
+
+- **Build-Kennung:** build.sbt erzeugt beim Bauen `build.properties` im Modul `licensing` mit Version, Commit (mit `-dirty` bei Änderungen im Arbeitsbaum) und UTC-Zeitpunkt, etwa `0.1.0-SNAPSHOT+e9c8bdb5dee0-dirty.20261208T151532Z`. Jede Programmdatei trägt sie, der Lizenzdialog zeigt sie, `inspect` findet sie in einer fremden Datei.
+- **Stempel (Wasserzeichen):** `personalize` kopiert `target/native-image` nach `target/customers/<Lizenznummer>/image` und hängt den Lizenzschlüssel des Käufers an die Programmdatei an: `<Schlüssel, UTF-8> "JCSTAMP1" <Länge, 4 Byte> <CRC-32, 4 Byte>`, Big Endian. Windows und Linux laden eine Programmdatei, ohne auf Daten hinter ihren Sektionen zu schauen.
+- Beim Start liest das Native Image das letzte MiB seiner eigenen Datei. Ein gültiger Stempel zählt als Lizenz (Quelle `Build`): Der Käufer muss nichts eingeben, der Dialog zeigt „Diese Kopie wurde für diese Lizenz gebaut.“ Eine weitergegebene Kopie nennt im Dialog und in `inspect` den Käufer.
+- Der Stempel ist signiert wie jeder Schlüssel und lässt sich nicht fälschen. Wer ihn abschneidet, landet in der Testzeit. Das Wasserzeichen erkennt also Weitergabe, es verhindert kein gezieltes Knacken.
+- Eine Windows-Programmdatei mit Signatur wird nicht gestempelt, weil das die Signatur bräche. Kommt später eine Signatur dazu, wird zuerst gestempelt und dann signiert; `read` sucht den Stempel deshalb vor einer angehängten Signatur.
+- **Ohne Signatur** zeigt Windows SmartScreen beim ersten Öffnen des MSI eine Warnung („Weitere Informationen“, dann „Trotzdem ausführen“). Jedes persönliche MSI hat einen eigenen Hash und sammelt deshalb keine Reputation. Nach der Installation startet JCommander ohne Rückfrage.
+
+### 18.5 Reihenfolge und Ablageorte
+
+`LicenseCheck.evaluate` prüft in dieser Reihenfolge: Stempel der eigenen Programmdatei, gespeicherter Schlüssel, Testzeit. Ein ungültiger Stempel oder Schlüssel fällt auf die Testzeit zurück; der Grund steht in `LicenseService.problem` und im Dialog.
+
+| Was | Wo |
+| --- | --- |
+| Eingegebener Schlüssel | `license.key` neben `config.json` |
+| Testzeit | `trial.dat` neben `config.json` und im lokalen Datenordner (§18.3) |
+| Stempel | Am Ende der eigenen Programmdatei, nur im Native Image |
+| Öffentlicher Schlüssel, Kaufseite | `modules/licensing/src/main/resources/.../license.properties` (`publicKey`, `purchaseUrl`; leer blendet „Lizenz kaufen“ aus) |
+
+`-Djcommander.licenseHome=<Ordner>` legt alles in einen Ordner und `-Djcommander.licenseStamp=<Datei>` nennt die gestempelte Datei. Beides gilt nur auf der JVM (Tests, `sbt run`), das Native Image ignoriert es.
+
+### 18.6 Werkzeug des Verkäufers
+
+```powershell
+# Einmalig: Schlüsselpaar nach ~/.jcommander-license, öffentlichen Schlüssel in license.properties eintragen
+sbt --server "licenseTool/run keygen --install"
+# Lizenzschlüssel ausgeben (Lizenznummer wird erzeugt, --expires ist optional)
+sbt --server "licenseTool/run issue --name \"Anna Muster\" --email anna@example.org"
+# Persönlicher Build: kopiert target/native-image, stempelt die EXE, schreibt license.txt
+sbt --server nativeImage "licenseTool/run personalize --name \"Anna Muster\" --email anna@example.org"
+# MSI dieses Käufers aus target/customers/<Lizenznummer>/image
+sbt --server "customerInstaller JC-20261208-7KQ2MX"
+# Für wen und aus welchem Build ist diese Datei?
+sbt --server "licenseTool/run inspect C:/Pfad/JCommander.exe"
+```
+
+- Der private Schlüssel liegt in `~/.jcommander-license/private.key` (oder `--key`, oder Umgebungsvariable `JCOMMANDER_LICENSE_KEY`). Er gehört nie ins Repository und braucht eine Sicherung: Geht er verloren, lassen sich für ausgelieferte Versionen keine Schlüssel mehr ausstellen; wer ihn hat, kann beliebig Lizenzen ausstellen.
+- `keygen` überschreibt keinen vorhandenen privaten Schlüssel.
+- `issue` warnt, wenn der öffentliche Schlüssel des Builds nicht zum privaten passt.
 
 ---
 
@@ -1128,7 +1267,7 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | F6 | `file.move` | `HasSelection`, Ziel: `TransferTarget` |
 | F7 / Umschalt+F4 | `file.makeDirectory` / `file.newFile` | `HasLocation` |
 | F8 / Umschalt+F8 | `file.trash` / `file.delete` | `HasSelection` |
-| F9 / Strg+Gravis | `terminal.open` / `terminal.focus` | `HasLocation` |
+| F9 / Strg+Gravis / – | `terminal.open` (eingebettet) / `terminal.focus` / `terminal.external` (Terminal des Systems) | `HasLocation` |
 | F10 | `app.quit` | – |
 | F11 | `remote.connect` | – |
 | Alt+F1 / Alt+F2 | `panel.roots` (links / rechts) | `Navigable` |

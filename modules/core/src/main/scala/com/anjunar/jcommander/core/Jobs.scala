@@ -1,5 +1,6 @@
 package com.anjunar.jcommander.core
 
+import java.time.Instant
 import java.util.concurrent.{CompletableFuture, Executors, TimeUnit, TimeoutException}
 import scala.collection.mutable
 import scala.util.control.NonFatal
@@ -18,7 +19,26 @@ enum JobState:
     case Finished | Cancelled | Failed => false
     case _ => true
 
-final class OperationJob private[core] (val request: OperationRequest):
+/** A visible job of the job strip (§6.1, §10): a file operation or a search. Properties change on
+  * the `AppThread`.
+  */
+trait Job:
+  def state: ReadOnlyProperty[JobState]
+  def error: ReadOnlyProperty[Option[VfsError]]
+
+  /** Asks a job the manager does not run itself to stop. */
+  private[core] def stop(): Unit = ()
+
+/** What a file operation did that `edit.undo` can take back: entries that now stand whole somewhere else
+  * (`from` → `to`), and entries now in the trash, with the time they went there.
+  */
+final case class OperationOutcome(
+    relocated: Vector[(Location, Location)] = Vector.empty,
+    trashed: Vector[(Location, Instant)] = Vector.empty
+):
+  def isEmpty: Boolean = relocated.isEmpty && trashed.isEmpty
+
+final class OperationJob private[core] (val request: OperationRequest) extends Job:
   private[core] val stateProperty = Property(JobState.Queued)
   private[core] val progressProperty = Property(OperationProgress())
   private[core] val errorProperty = Property(Option.empty[VfsError])
@@ -26,48 +46,98 @@ final class OperationJob private[core] (val request: OperationRequest):
   private[core] val pauseLock = new AnyRef
   private[core] var paused = false
   private[core] var resumeTo = JobState.Running
+  @volatile private[core] var outcomeValue = OperationOutcome()
 
   val state: ReadOnlyProperty[JobState] = stateProperty
   val progress: ReadOnlyProperty[OperationProgress] = progressProperty
   val error: ReadOnlyProperty[Option[VfsError]] = errorProperty
 
+  /** What the job did that can be taken back, also when it was cancelled or failed half-way; set when it ended. */
+  def outcome: OperationOutcome = outcomeValue
+
 @reflect
 trait JobManager:
-  def jobs: ReadOnlyListProperty[OperationJob]
+  /** Jobs of the job strip: file operations it runs and jobs others run and show here (searches). */
+  def jobs: ReadOnlyListProperty[Job]
+
+  /** Whether a file operation is still active; quitting would lose its work. */
   def active: ReadOnlyProperty[Boolean]
   def enqueue(request: OperationRequest, engine: OperationEngine): Unit
+
+  /** Shows a job that runs elsewhere; on the `AppThread`. */
+  def show(job: Job): Unit
+
+  /** Removes a shown job from the strip; on the `AppThread`. */
+  def hide(job: Job): Unit
   def togglePause(job: OperationJob): Unit
-  def cancel(job: OperationJob): Unit
+  def cancel(job: Job): Unit
   def cancelAll(): Unit
   def dismissFinished(): Unit
+
+  /** Called on the `AppThread` when a file operation ended, before its changes reach the change bus. */
+  def onFinished(listener: OperationJob => Unit): AutoCloseable
   def close(): Unit
 
 @reflect
 trait OperationService:
   def submit(request: OperationRequest): Unit
 
+  /** Like `submit`; `succeeded` runs on the `AppThread` once the operation finished without error,
+    * before its changes reach the change bus. */
+  def submitThen(request: OperationRequest)(succeeded: () => Unit): Unit = submit(request)
+
 @ApplicationScoped
 class DefaultOperationService(engines: Instance[OperationEngine], jobs: JobManager, interaction: Interaction)
     extends OperationService:
-  override def submit(request: OperationRequest): Unit =
+  override def submit(request: OperationRequest): Unit = enqueue(request, None)
+
+  override def submitThen(request: OperationRequest)(succeeded: () => Unit): Unit = enqueue(request, Some(succeeded))
+
+  private def enqueue(request: OperationRequest, succeeded: Option[() => Unit]): Unit =
     engines.iterator.flatMap(engine => engine.supports(request).map(_ -> engine)).maxByOption(_._1) match
-      case Some((_, engine)) => jobs.enqueue(request, engine)
+      case Some((_, engine)) =>
+        succeeded.foreach { callback =>
+          lazy val watch: AutoCloseable = jobs.onFinished { job =>
+            if job.request eq request then
+              watch.close()
+              if job.state.get == JobState.Finished then callback()
+          }
+          watch
+        }
+        jobs.enqueue(request, engine)
       case None => interaction.showError(Message.of("dialog.error.title"), VfsError.Unsupported(request.commandId).toMessage)
 
 @ApplicationScoped
 class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes: VfsChangeBus) extends JobManager:
-  private val list = ListProperty[OperationJob]()
+  private val list = ListProperty[Job]()
   private val worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("jcommander-job").factory())
   private val live = java.util.concurrent.ConcurrentHashMap.newKeySet[OperationJob]()
+  private val finishedListeners = mutable.ArrayBuffer.empty[OperationJob => Unit]
 
-  override val jobs: ReadOnlyListProperty[OperationJob] = list
-  override val active: ReadOnlyProperty[Boolean] = computed { list().asSeq.exists(_.state().active) }
+  override val jobs: ReadOnlyListProperty[Job] = list
+  override val active: ReadOnlyProperty[Boolean] = computed {
+    list().asSeq.exists {
+      case job: OperationJob => job.state().active
+      case _                 => false
+    }
+  }
 
   override def enqueue(request: OperationRequest, engine: OperationEngine): Unit =
     val job = new OperationJob(request)
     live.add(job)
     list.add(job)
     worker.execute(() => run(job, engine))
+
+  override def show(job: Job): Unit =
+    if !list.snapshot.exists(_ eq job) then list.add(job)
+
+  override def hide(job: Job): Unit =
+    val index = list.snapshot.indexWhere(_ eq job)
+    if index >= 0 then list.removeAt(index)
+
+  override def onFinished(listener: OperationJob => Unit): AutoCloseable =
+    finishedListeners += listener
+    () => finishedListeners -= listener
 
   override def togglePause(job: OperationJob): Unit = job.pauseLock.synchronized {
     job.state.get match
@@ -82,10 +152,13 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
       case _ => ()
   }
 
-  override def cancel(job: OperationJob): Unit =
+  override def cancel(job: Job): Unit =
     if job.state.get.active then
-      requestCancellation(job)
-      if job.state.get == JobState.Queued then job.stateProperty.set(JobState.Cancelled)
+      job match
+        case operation: OperationJob =>
+          requestCancellation(operation)
+          if operation.state.get == JobState.Queued then operation.stateProperty.set(JobState.Cancelled)
+        case other => other.stop()
 
   private def requestCancellation(job: OperationJob): Unit =
     job.token.cancel()
@@ -97,6 +170,8 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
 
   private def run(job: OperationJob, engine: OperationEngine): Unit =
     val touched = mutable.LinkedHashMap.empty[Location, VfsChanged]
+    val relocated = Vector.newBuilder[(Location, Location)]
+    val trashed = Vector.newBuilder[(Location, Instant)]
     val control = new JobControl(job)
     var latest = OperationProgress()
     var lastPublish = 0L
@@ -129,6 +204,8 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
           case OperationEvent.Changed(event) =>
             val directory = event.location.parent.getOrElse(event.location)
             touched.update(directory, event)
+          case OperationEvent.Relocated(from, to) => relocated += from -> to
+          case OperationEvent.Trashed(location, at) => trashed += location -> at
         }, control)
         control.check()
         JobState.Finished -> None
@@ -138,12 +215,17 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
         case e: VfsException => JobState.Failed -> Some(e.error)
         case NonFatal(e) => JobState.Failed -> Some(VfsError.IoFailure(Option(e.getMessage).getOrElse(e.getClass.getSimpleName)))
     val notifications = touched.valuesIterator.toVector
+    job.outcomeValue = OperationOutcome(relocated.result(), trashed.result())
     live.remove(job)
     appThread.execute { () =>
       Property.batch {
         job.progressProperty.set(latest)
         job.errorProperty.set(error)
         job.stateProperty.set(status)
+      }
+      finishedListeners.toVector.foreach { listener =>
+        try listener(job)
+        catch case NonFatal(_) => ()
       }
       notifications.foreach(changes.publish)
     }

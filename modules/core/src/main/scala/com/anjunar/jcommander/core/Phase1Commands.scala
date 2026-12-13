@@ -8,7 +8,7 @@ import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.spi.*
 import com.anjunar.jcommander.state.*
 import com.anjunar.scalaee.cdi.inject.Singleton
-import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 
 /** Phase-1 navigation, selection, sorting, tab, layout, favorites, settings, and system commands
   * (§8.1, Appendix A). Annotated `@Singleton` so invocation hits the real instance without proxy.
@@ -20,8 +20,22 @@ class NavigationAndPanelCommands(
     shells: ShellService,
     interaction: Interaction,
     vfs: Vfs,
-    tasks: Tasks
+    tasks: Tasks,
+    mounts: MountManager,
+    remotes: RemoteCommands
 ) extends CommandSet:
+
+  override def applicable(id: String, workspace: Workspace): Option[ReadOnlyProperty[Boolean]] = id match
+    case "entry.open"                            => Some(Applicable.anythingAtCursor(workspace))
+    case "entry.enterFolder"                     => Some(Applicable.folderAtCursor(workspace))
+    case "nav.parent"                            => Some(Applicable.parentFolder(workspace))
+    case "nav.root"                              => Some(Applicable.belowRoot(workspace))
+    case "nav.back"                              => Some(Applicable.back(workspace))
+    case "nav.forward"                           => Some(Applicable.forward(workspace))
+    case "tab.close" | "tab.next" | "tab.prev"   => Some(Applicable.severalTabs(workspace))
+    case "panel.close"                           => Some(Applicable.severalPanels(workspace))
+    case "mark.toggle" | "mark.toggleAndMeasure" => Some(Applicable.entryAtCursor(workspace))
+    case _                                       => None
 
   @Command("entry.open")
   def openEntry(selection: HasSelection, nav: Navigable, workspace: Workspace): Unit =
@@ -31,18 +45,42 @@ class NavigationAndPanelCommands(
       else if item.isDirectory then
         nav.navigate(item.location)
       else
-        tasks.run { _ =>
-          vfs.localPath(item.location) match
-            case Some(local) if shells.supported =>
-              shells.openDefault(local)
-              None
-            case _ =>
-              Some(Message.of("notice.unsupportedRemoteOpen", "path" -> item.location.displayString))
+        tasks.run { cancel =>
+          given Cancel = cancel
+          if isContainer(item) then Left(Location(RootRef.Archive(item.location), VfsPath.Root))
+          else
+            val local = vfs.localPath(item.location)
+            val link  = local.flatMap(path => if shells.supported then shells.resolveLink(path) else None)
+            link.filter(java.nio.file.Files.isDirectory(_)) match
+              case Some(folder) => Left(Location.fromLocalPath(folder))
+              case None =>
+                local match
+                  case Some(path) if shells.supported =>
+                    shells.openDefault(path)
+                    Right(None)
+                  case _ =>
+                    Right(Some(Message.of("notice.unsupportedRemoteOpen", "path" -> item.location.displayString)))
         } {
-          case Right(notice) => notice.foreach(workspace.postNotice)
+          case Right(Left(folder)) => nav.navigate(folder)
+          case Right(Right(notice)) => notice.foreach(workspace.postNotice)
           case Left(_) =>
             workspace.postNotice(Message.of("error.openFailed", "path" -> item.location.displayString))
         }
+    }
+
+  /** Archives are entered like folders (§2.1, §4.4): the extension and the first bytes decide. */
+  private def isContainer(item: Item)(using Cancel): Boolean =
+    val candidates = mounts.providers
+    candidates.nonEmpty && {
+      val head =
+        try
+          mounts.withSession(item.location.root) { session =>
+            val channel = session.read(item.location.path)
+            try channel.readAllBytes(512)
+            finally channel.close()
+          }
+        catch case scala.util.control.NonFatal(_) => Array.emptyByteArray
+      candidates.exists(_.detectsContainer(item.name, head))
     }
 
   @Command("entry.enterFolder")
@@ -61,6 +99,12 @@ class NavigationAndPanelCommands(
           case _                                                  => current.path.name
       nav.navigate(parentLoc, focusName)
     }
+
+  @Command("nav.back")
+  def navigateBack(history: HasHistory): Unit = history.goBack()
+
+  @Command("nav.forward")
+  def navigateForward(history: HasHistory): Unit = history.goForward()
 
   @Command("nav.root")
   def navigateRoot(loc: HasLocation, nav: Navigable): Unit =
@@ -88,9 +132,11 @@ class NavigationAndPanelCommands(
       case Right(available) =>
         panel.activeView.get.flatMap(_.capability[Navigable]).foreach { view =>
           val current = panel.activeView.get.flatMap(_.capability[HasLocation]).map(_.location.get)
-          interaction.chooseRoot(panel.panelId, current, available).foreach { chosen =>
+          interaction.chooseRoot(panel.panelId, current, available, remotes.servers).foreach { chosen =>
             panel.activate()
-            view.navigate(chosen)
+            chosen match
+              case RootChoice.Open(location) => view.navigate(location)
+              case RootChoice.NewConnection  => remotes.connect(view)
             panel.requestFocus()
           }
         }
@@ -156,9 +202,10 @@ class NavigationAndPanelCommands(
   def markToggle(markable: Markable): Unit =
     markable.toggleMark(advance = true)
 
+  /** Space: marks like Insert and goes on to the next line, so a run of entries is marked by holding it. */
   @Command("mark.toggleAndMeasure")
-  def markToggleNoAdvance(markable: Markable): Unit =
-    markable.toggleMark(advance = false)
+  def markToggleWithSpace(markable: Markable): Unit =
+    markable.toggleMark(advance = true)
 
   @Command("mark.invert")
   def markInvert(markable: Markable): Unit =
@@ -215,19 +262,29 @@ class AppAndSystemCommands(
     tasks: Tasks
 ) extends CommandSet:
 
+  override def applicable(id: String, workspace: Workspace): Option[ReadOnlyProperty[Boolean]] = id match
+    case "terminal.external" => Some(Applicable.localFolder(workspace, vfs))
+    case "file.properties"   => Some(Applicable.entryAtCursor(workspace))
+    case _                   => None
+
   @Command("app.settings")
   def openSettings(workspace: Workspace): Unit =
     val settings = stateStore.state.settings.get
     val general  = settings.general.get
     val panels   = settings.panels.get
+    val viewer   = settings.viewer.get
     val current = SettingsEdit(
       locale = general.locale.get,
       theme = general.theme.get,
       showHidden = panels.showHidden.get,
       foldersFirst = panels.foldersFirst.get,
-      restoreSession = general.restoreSession.get
+      restoreSession = general.restoreSession.get,
+      iconStyle = panels.iconStyle.get,
+      parseLimitMb = viewer.parseLimitMb.get,
+      imageLimitMb = viewer.imageLimitMb.get,
+      editorLimitMb = viewer.editorLimitMb.get
     )
-    interaction.editSettings(current, Seq("de", "en")).foreach { edited =>
+    interaction.editSettings(current).foreach { edited =>
       val refreshNeeded =
         edited.showHidden != current.showHidden ||
           edited.foldersFirst != current.foldersFirst ||
@@ -238,6 +295,10 @@ class AppAndSystemCommands(
         general.restoreSession.set(edited.restoreSession)
         panels.showHidden.set(edited.showHidden)
         panels.foldersFirst.set(edited.foldersFirst)
+        panels.iconStyle.set(edited.iconStyle)
+        viewer.parseLimitMb.set(math.max(1, edited.parseLimitMb))
+        viewer.imageLimitMb.set(math.max(1, edited.imageLimitMb))
+        viewer.editorLimitMb.set(math.max(1, edited.editorLimitMb))
       }
       stateStore.scheduleSave()
       if refreshNeeded then
@@ -248,8 +309,9 @@ class AppAndSystemCommands(
   def quit(workspace: Workspace): Unit =
     workspace.requestQuit()
 
-  @Command("terminal.open")
-  def openTerminal(loc: HasLocation, workspace: Workspace): Unit =
+  /** The operating system's own terminal in the current folder, outside the window (§11, stage 1). */
+  @Command("terminal.external")
+  def openExternalTerminal(loc: HasLocation, workspace: Workspace): Unit =
     val location = loc.location.get
     tasks.run { _ =>
       vfs.localPath(location).filter(_ => terminals.supported) match
@@ -271,7 +333,7 @@ class AppAndSystemCommands(
     }
 
   private def showPortableProperties(item: Item): Unit =
-    val locale = Locale.forLanguageTag(stateStore.state.settings.get.general.get.locale.get)
+    val locale = GeneralSettings.formatLocale(stateStore.state.settings.get.general.get.locale.get)
     val date = item.entry.modified.fold("–") { inst =>
       DateTimeFormatter
         .ofLocalizedDateTime(FormatStyle.SHORT)
@@ -291,15 +353,3 @@ class AppAndSystemCommands(
         "flags" -> (if flags.isEmpty then "–" else flags)
       )
     )
-
-/** Declarations for Appendix A commands belonging to Phases 2–7 (§8.1, §16): requiring
-  * [[MutableTransferCapability]] keeps them automatically disabled in Phase 1 while ensuring the
-  * full keymap and message catalog remain consistent from Phase 1 onward.
-  */
-@Singleton
-class PlannedPhaseCommands extends CommandSet:
-  @Command("file.view")         def view(cap: MutableTransferCapability, sel: HasSelection): Unit = ()
-  @Command("file.edit")         def edit(cap: MutableTransferCapability, sel: HasSelection): Unit = ()
-  @Command("terminal.focus")    def focusTerminal(cap: MutableTransferCapability, loc: HasLocation): Unit = ()
-  @Command("remote.connect")    def remoteConnect(cap: MutableTransferCapability): Unit = ()
-  @Command("search.open")       def searchOpen(cap: MutableTransferCapability, loc: HasLocation): Unit = ()

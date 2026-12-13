@@ -1,21 +1,15 @@
 package com.anjunar.jcommander.state
 
 import java.util.Locale
-import scala.annotation.StaticAnnotation
 
 import com.anjunar.jcommander.domain.{Location, PlatformMode, SortKey, SortSpec}
+import com.anjunar.scalaee.json.mapper.annotation.JsonTypeName
 import com.anjunar.scalaee.property.{ListProperty, MapProperty, Property}
-import com.anjunar.scalaee.reflection.annotation.{notInherited, reflect}
-
-/** Polymorphic discriminator annotation (`"kind": "<value>"`) resolved via Scala EE Reflection
-  * (`Reflection.registry.annotatedWith[stateKind]`, §9.1, §12.2).
-  */
-@reflect
-@notInherited
-final class stateKind(val value: String) extends StaticAnnotation
+import com.anjunar.scalaee.reflection.annotation.reflect
 
 /** Open marker trait so every `ViewKind` in presentation modules contributes its own state class
-  * without `jcommander-state` knowing it at compile time (§9.1).
+  * without `jcommander-state` knowing it at compile time (§9.1). Each one names itself in `config.json` with
+  * `@JsonTypeName` (`"kind": "list"`); the JSON mapper finds them through Reflection (`subtypesOf[ViewState]`).
   */
 @reflect
 trait ViewState
@@ -37,7 +31,7 @@ object SplitOrientation:
 sealed trait LayoutNode
 
 @reflect
-@stateKind("split")
+@JsonTypeName("split")
 final class SplitLayout extends LayoutNode:
   val orientation = Property[SplitOrientation](SplitOrientation.Horizontal)
   val ratio       = Property[Double](0.5)
@@ -59,7 +53,7 @@ object SplitLayout:
     s
 
 @reflect
-@stateKind("panel")
+@JsonTypeName("panel")
 final class PanelLayout extends LayoutNode:
   val id     = Property[String]("left")
   val active = Property[Int](0)
@@ -92,36 +86,87 @@ final case class KeyBindingOverride(
     when: String = "panel"
 )
 
+/** A program of the user's own (Tools menu, command palette, its own key): `program`, `arguments` and `directory`
+  * hold placeholders such as `%p` for the file under the cursor (see `ToolCommandLine`). An empty `directory` starts
+  * the program in the folder of the active panel; `key` is a shortcut such as `Ctrl+Alt+I`, or empty.
+  */
+@reflect
+final case class ToolDefinition(
+    id: String,
+    name: String,
+    program: String,
+    arguments: String = "",
+    directory: String = "",
+    key: String = ""
+)
+
 @reflect
 final case class Favorite(
     name: String,
     location: Location
 )
 
+/** A saved server (§9.1 `remotes[]`). `protocol`: `sftp`, `webdav`, `smb` or `s3`; `directory` is the start folder of
+  * SFTP, the path of the WebDAV root, the share (and folder) of SMB, the bucket (and prefix) of S3. `tls` (HTTPS) and
+  * `region` concern WebDAV and S3.
+  */
 @reflect
 final case class RemoteProfile(
     id: String,
     host: String,
     port: Int = 22,
     user: String = "",
-    auth: String = "key"
+    auth: String = "key",
+    keyFile: String = "",
+    directory: String = "",
+    protocol: String = "sftp",
+    tls: Boolean = true,
+    region: String = ""
 )
 
 @reflect
 final class GeneralSettings:
-  val locale         = Property[String](GeneralSettings.defaultSystemLocale)
+  /** The UI language as a language tag (`"de"`, `"zh-CN"`), or [[GeneralSettings.SystemLocale]] to follow the system. */
+  val locale         = Property[String](GeneralSettings.SystemLocale)
   val theme          = Property[String]("system")
   val restoreSession = Property[Boolean](true)
 
 object GeneralSettings:
-  def defaultSystemLocale: String =
-    val lang = Locale.getDefault.getLanguage.toLowerCase(Locale.ROOT)
-    if lang == "de" then "de" else "en"
+  /** The `locale` that follows the language of the system, also the default. */
+  val SystemLocale: String = "system"
+
+  /** Whether a `locale` setting follows the system (also when it is missing). */
+  def followsSystem(code: String | Null): Boolean =
+    code == null || code.isBlank || code.equalsIgnoreCase(SystemLocale)
+
+  /** Java's locale for dates and numbers under a `locale` setting: the system's formats when the setting follows the
+    * system or names the system's own language (so that "de" on an Austrian system keeps the Austrian formats),
+    * otherwise those of the chosen language.
+    */
+  def formatLocale(code: String | Null): Locale =
+    val system = Locale.getDefault(Locale.Category.FORMAT)
+    if followsSystem(code) then system
+    else
+      val chosen = Locale.forLanguageTag(code)
+      val sameLanguage = chosen.getLanguage == system.getLanguage
+      if sameLanguage && (chosen.getCountry.isEmpty || chosen.getCountry == system.getCountry) then system else chosen
 
 @reflect
 final class PanelSettings:
   val showHidden   = Property[Boolean](false)
   val foldersFirst = Property[Boolean](true)
+  /** `"theme"`: the line icons of the design; `"system"`: the icons of the operating system (§5.2), the default.
+    * Where the system has no icons (no icon theme, no backend), the design's icons stand in.
+    */
+  val iconStyle    = Property[String]("system")
+
+/** Limits of the viewer and editor (§10): modes that read a whole file stop at these sizes. */
+@reflect
+final class ViewerSettings:
+  val parseLimitMb  = Property[Int](32)
+  val imageLimitMb  = Property[Int](64)
+  val editorLimitMb = Property[Int](16)
+  val wrapLines     = Property[Boolean](false)
 
 @reflect
 final class OperationSettings:
@@ -139,8 +184,11 @@ final class Settings:
   val general    = Property[GeneralSettings](new GeneralSettings)
   val panels     = Property[PanelSettings](new PanelSettings)
   val operations = Property[OperationSettings](new OperationSettings)
+  val viewer     = Property[ViewerSettings](new ViewerSettings)
   val platform   = Property[PlatformSettings](new PlatformSettings)
   val keymap     = ListProperty[KeyBindingOverride]()
+  /** The user's own tools, in menu order (since version 3). */
+  val tools      = ListProperty[ToolDefinition]()
 
 @reflect
 final class WindowBounds:
@@ -163,7 +211,10 @@ final class Session:
 @reflect
 final class HistoryState:
   val directories    = ListProperty[Location]()
+  /** Recent name patterns of the search dialog, newest first (§11). */
   val searchPatterns = ListProperty[String]()
+  /** Exclusion list of the last search, as typed (`target, .git`). */
+  val searchExcludes = Property[String]("")
 
 /** Single application state tree (§1, §9.1) owned by the `AppThread`. */
 @reflect
@@ -177,4 +228,7 @@ final class AppState:
   val history     = Property[HistoryState](new HistoryState)
 
 object AppState:
-  final val CurrentVersion = 1
+  /** 2: system icons by default ([[SystemIconsByDefault]]); 3: the user's own tools ([[CustomToolsAdded]]); 4: servers
+    * with a protocol ([[RemoteProtocolsAdded]]).
+    */
+  final val CurrentVersion = 4

@@ -32,30 +32,54 @@ class DefaultVfsChangeBus(appThread: AppThread) extends VfsChangeBus:
     listeners.synchronized { listeners += listener }
     () => listeners.synchronized { listeners -= listener; () }
 
-/** Reference-counted VFS session manager sharing open sessions across tabs and tasks (§4.3). */
+/** A session kept open for longer than one call (viewer, editor); closing releases it. */
+trait SessionLease extends AutoCloseable:
+  def session: VfsSession
+
+/** Reference-counted VFS session manager sharing open sessions across tabs and tasks (§4.3). Sessions
+  * that nobody uses are closed after an idle time, so an archive is indexed once while it is in use
+  * and a remote connection lives as long as something needs it.
+  */
 @reflect
 trait MountManager:
   def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A
+  def lease(root: RootRef)(using Cancel): SessionLease = throw VfsException(VfsError.Unsupported("lease"))
+  def provider(scheme: String): Option[VfsProvider] = None
+  def providers: Seq[VfsProvider] = Nil
   def close(): Unit
 
 @ApplicationScoped
-class DefaultMountManager(providers: Instance[VfsProvider]) extends MountManager:
+class DefaultMountManager(providerBeans: Instance[VfsProvider]) extends MountManager:
 
   private final class MountedSession(val session: VfsSession):
-    var refCount: Int  = 0
+    var refCount: Int   = 0
     var closed: Boolean = false
+    var idleSince: Long = System.nanoTime()
 
   private val lock    = new AnyRef
   private val mounted = mutable.HashMap.empty[RootRef, MountedSession]
 
   private lazy val providerByScheme: Map[String, VfsProvider] =
-    providers.iterator.map(p => p.scheme -> p).toMap
+    providerBeans.iterator.map(p => p.scheme -> p).toMap
+
+  @volatile private var sweeper: Option[java.util.concurrent.ScheduledExecutorService] = None
+
+  override def provider(scheme: String): Option[VfsProvider] = providerByScheme.get(scheme)
+  override def providers: Seq[VfsProvider] = providerByScheme.values.toVector
 
   override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
     summon[Cancel].check()
     val entry = acquire(root)
     try use(entry.session)
     finally release(root, entry)
+
+  override def lease(root: RootRef)(using Cancel): SessionLease =
+    summon[Cancel].check()
+    val entry = acquire(root)
+    new SessionLease:
+      private val released = new java.util.concurrent.atomic.AtomicBoolean(false)
+      override def session: VfsSession = entry.session
+      override def close(): Unit = if released.compareAndSet(false, true) then release(root, entry)
 
   private def acquire(root: RootRef)(using Cancel): MountedSession =
     lock.synchronized {
@@ -72,6 +96,7 @@ class DefaultMountManager(providers: Instance[VfsProvider]) extends MountManager
           val fresh   = new MountedSession(session)
           fresh.refCount = 1
           mounted.put(root, fresh)
+          ensureSweeper()
           fresh
     }
 
@@ -79,27 +104,59 @@ class DefaultMountManager(providers: Instance[VfsProvider]) extends MountManager
     var toClose: Option[VfsSession] = None
     lock.synchronized {
       entry.refCount = math.max(0, entry.refCount - 1)
-      // Keep local/remote session cached until MountManager.close() unless already marked closed
+      if entry.refCount == 0 then entry.idleSince = System.nanoTime()
       if entry.closed && entry.refCount == 0 then
-        mounted.remove(root)
+        if mounted.get(root).contains(entry) then mounted.remove(root)
         toClose = Some(entry.session)
     }
-    toClose.foreach { s =>
-      try s.close()
-      catch case NonFatal(_) => ()
+    toClose.foreach(closeQuietly)
+
+  private def ensureSweeper(): Unit =
+    if sweeper.isEmpty then
+      val executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable =>
+        val thread = new Thread(runnable, "jcommander-mount-sweeper")
+        thread.setDaemon(true)
+        thread
+      }
+      executor.scheduleWithFixedDelay(() => sweepIdle(), 30, 30, java.util.concurrent.TimeUnit.SECONDS)
+      sweeper = Some(executor)
+
+  /** Closes sessions unused for [[DefaultMountManager.IdleNanos]]; local folders stay (they are free). */
+  private[core] def sweepIdle(now: Long = System.nanoTime()): Unit =
+    val idle = lock.synchronized {
+      val expired = mounted.toVector.collect {
+        case (root, entry) if entry.refCount == 0 && root != RootRef.Local && now - entry.idleSince >= DefaultMountManager.IdleNanos =>
+          root -> entry
+      }
+      expired.foreach { (root, entry) =>
+        entry.closed = true
+        mounted.remove(root)
+      }
+      expired.map(_._2.session)
     }
+    idle.foreach(closeQuietly)
+
+  private def closeQuietly(session: VfsSession): Unit =
+    try
+      given Cancel = Cancel.Uncancelled
+      session.sync()
+    catch case NonFatal(_) => ()
+    try session.close()
+    catch case NonFatal(_) => ()
 
   override def close(): Unit =
+    sweeper.foreach(_.shutdownNow())
+    sweeper = None
     val sessions = lock.synchronized {
-      val all = mounted.valuesIterator.map(_.session).toVector
+      val all = mounted.valuesIterator.filter(_.refCount == 0).map(_.session).toVector
       mounted.valuesIterator.foreach(_.closed = true)
       mounted.clear()
       all
     }
-    sessions.foreach { s =>
-      try s.close()
-      catch case NonFatal(_) => ()
-    }
+    sessions.foreach(closeQuietly)
+
+object DefaultMountManager:
+  val IdleNanos: Long = 120L * 1_000_000_000L
 
 /** Application VFS facade translating technical failures into [[VfsError]] (§4.2, §12.4). */
 @reflect

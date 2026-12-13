@@ -1,35 +1,41 @@
 package com.anjunar.jcommander.ui
 
+import com.anjunar.scalaee.ui.component.AbstractComponent
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n}
 import java.util.Locale
 import javafx.beans.value.ObservableValue
-import javafx.css.PseudoClass
 import javafx.geometry.Pos
 import javafx.scene.layout.Priority
 
-import com.anjunar.jcommander.core.{JobManager, JobState, OperationJob}
+import com.anjunar.jcommander.core.{JobManager, JobState, OperationJob, SearchJob}
 import com.anjunar.jcommander.domain.{OperationProgress, OperationRequest}
 import com.anjunar.jcommander.presentation.RowFormatting
-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
-import com.anjunar.jcommander.ui.i18n.Catalog
-import com.anjunar.scala.jfx.control.Action
-import com.anjunar.scala.jfx.control.button.Button.button
-import com.anjunar.scala.jfx.control.container.ScrollPane.scrollPane
-import com.anjunar.scala.jfx.control.input.ProgressBar.progressBar
-import com.anjunar.scala.jfx.control.text.Label.label
-import com.anjunar.scala.jfx.core.component.AbstractComponent
-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.hgrow_=
-import com.anjunar.scala.jfx.core.i18n.I18nRuntime
-import com.anjunar.scala.jfx.core.layout.HBox.hbox
-import com.anjunar.scala.jfx.core.layout.Region.region
-import com.anjunar.scala.jfx.core.layout.VBox.vbox
-import com.anjunar.scala.jfx.core.statement.Foreach.foreach
+import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+import com.anjunar.scalaee.ui.javafx.control.Action
+import com.anjunar.scalaee.ui.javafx.control.button.Button.button
+import com.anjunar.scalaee.ui.javafx.control.container.ScrollPane.{fitToWidth, scrollPane}
+import com.anjunar.scalaee.ui.javafx.control.input.ProgressBar.progressBar
+import com.anjunar.scalaee.ui.javafx.control.input.ProgressIndicator.progress
+import com.anjunar.scalaee.ui.javafx.control.text.Label.label
+import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, vgrow}
+import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.alignment
+import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, id, visibleAndManaged}
+import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
+import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxHeight, maxWidth}
+import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
+import com.anjunar.scalaee.ui.i18n.I18n.named
+import com.anjunar.scalaee.ui.javafx.layout.HBox
+import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
+import com.anjunar.scalaee.ui.javafx.layout.Region.region
+import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
+import com.anjunar.scalaee.ui.javafx.statement.Foreach.foreach
 import com.anjunar.scalaee.property.computed
 import com.anjunar.scalaee.property.javafx.*
 
 /** Job strip between the panels and the command bar (§10, design artboard "Aufträge"). */
 private object JobPanel:
-  private val statePseudo: Map[String, PseudoClass] =
-    Seq("running", "paused", "waiting", "failed", "done", "cancelled").map(name => name -> PseudoClass.getPseudoClass(name)).toMap
+  private val stateNames = Seq("running", "paused", "waiting", "failed", "done", "cancelled")
 
   private def stateClass(state: JobState): String = state match
     case JobState.Queued | JobState.Scanning | JobState.Running => "running"
@@ -39,156 +45,204 @@ private object JobPanel:
     case JobState.Finished                                      => "done"
     case JobState.Cancelled                                     => "cancelled"
 
-  def render(manager: JobManager)(using AbstractComponent, I18nRuntime): Unit =
-    vbox { panel ?=>
-      val node = panel.node
-      node.setId("jobs")
-      val visible = computed { manager.jobs().size > 0 }
-      panel.addSubscription(visible.asObservable.subscribe { shown =>
-        node.setVisible(shown)
-        node.setManaged(shown)
-      })
+  /** The job bar below the panels, or (`inTab`) the whole list as a `jobs` tab (§7.2). */
+  def render(manager: JobManager, inTab: Boolean = false)(using AbstractComponent, I18nRuntime): Unit =
+    vbox {
+      if inTab then
+        addClass("jobs-tab")
+        vgrow = Priority.ALWAYS
+      else
+        id = "jobs"
+        visibleAndManaged = computed { manager.jobs().size > 0 }.asObservable
       val hasFinished = computed { manager.jobs().asSeq.exists(job => !job.state().active) }
-      hbox { header ?=>
-        header.node.getStyleClass.add("jobs-header")
-        header.node.setAlignment(Pos.CENTER_LEFT)
-        label(Catalog.text("jobs.title")) { title ?=> title.node.getStyleClass.add("jobs-title") }
-        region { rule ?=>
-          rule.node.getStyleClass.add("jobs-rule")
-          hgrow_=(Priority.ALWAYS)
+      hbox {
+        addClass("jobs-header")
+        alignment = Pos.CENTER_LEFT
+        label(i18n"Jobs") { addClass("jobs-title") }
+        region {
+          addClass("jobs-rule")
+          hgrow = Priority.ALWAYS
         }
-        button(Action.enabled(Catalog.text("jobs.clear"), hasFinished.asObservableBoolean)(manager.dismissFinished())) { clear ?=>
-          clear.node.getStyleClass.add("job-action")
-          clear.node.setFocusTraversable(false)
-          clear.addSubscription(hasFinished.asObservable.subscribe { shown =>
-            clear.node.setVisible(shown)
-            clear.node.setManaged(shown)
-          })
-          ()
-        }
+        actionButton(
+          Action.enabled(i18n"Clear finished jobs", hasFinished.asObservableBoolean)(manager.dismissFinished()),
+          hasFinished.asObservable
+        )
       }
-      scrollPane { scroll ?=>
-        scroll.node.getStyleClass.add("jobs-scroll")
-        scroll.node.setFitToWidth(true)
-        scroll.node.setMaxHeight(132)
-        vbox { items ?=>
-          items.node.getStyleClass.add("job-list")
-          foreach(manager.jobs.asObservableList) { job => (item: AbstractComponent) ?=> renderJob(manager, job) }
+      val empty = computed { manager.jobs().size == 0 }
+      if inTab then
+        vbox {
+          addClass("view-notice")
+          vgrow = Priority.ALWAYS
+          visibleAndManaged = empty.asObservable
+          label(i18n"No jobs. Copying, moving, deleting and searches show up here while they run.") {}
+        }
+      scrollPane {
+        addClass("jobs-scroll")
+        fitToWidth = true
+        if inTab then
+          vgrow = Priority.ALWAYS
+          visibleAndManaged = empty.asObservable.map[Boolean](!_)
+        else maxHeight = 132.0
+        vbox {
+          addClass("job-list")
+          foreach(manager.jobs.asObservableList) { job => (item: AbstractComponent) ?=>
+            job match
+              case operation: OperationJob => renderJob(manager, operation)
+              case search: SearchJob       => renderSearch(manager, search)
+              case _                       => ()
+          }
         }
       }
     }
 
   private def renderJob(manager: JobManager, job: OperationJob)(using AbstractComponent, I18nRuntime): Unit =
     val language = summon[I18nRuntime]
-    hbox { row ?=>
-      row.node.getStyleClass.add("job-row")
-      row.node.setAlignment(Pos.CENTER_LEFT)
+    hbox {
       val state = job.state.asObservable
-      row.addSubscription(state.subscribe { value =>
-        val active = stateClass(value)
-        statePseudo.foreach((name, pseudo) => row.node.pseudoClassStateChanged(pseudo, name == active))
-      })
+      rowStyle(state)
 
-      vbox { text ?=>
-        text.node.getStyleClass.add("job-text")
-        label(Catalog.text(s"command.${job.request.commandId}")) { title ?=> title.node.getStyleClass.add("job-title") }
-        label(describe(job.request)) { detail ?=> detail.node.getStyleClass.add("job-detail") }
+      vbox {
+        addClass("job-text")
+        label(Texts.command(job.request.commandId)) { addClass("job-title") }
+        label(describe(job.request)) { addClass("job-detail") }
       }
 
       val meter = new RateMeter
       val snapshot = computed { (job.state(), job.progress()) }
-      val metrics = snapshot.asObservable.flatMap { (status, value) =>
-        language.locale.flatMap { code =>
-          val locale = if code.code.equalsIgnoreCase("de") then Locale.GERMAN else Locale.ENGLISH
-          val base = metricsText(value, locale)
-          meter.remaining(value, status == JobState.Running) match
-            case Some(seconds) => base.flatMap(head => Catalog.text("jobs.remaining", "time" -> formatDuration(seconds)).map(tail => s"$head · $tail"))
-            case None          => base
-        }
+      val metrics = computed {
+        val (status, value) = snapshot()
+        val base            = metricsText(value, Languages.javaLocale(language.locale())).text()
+        meter.remaining(value, status == JobState.Running) match
+          case Some(seconds) =>
+            val time = Texts.duration(seconds).text()
+            s"$base · ${i18n"$time left".text()}"
+          case None => base
       }
-      vbox { gauge ?=>
-        gauge.node.getStyleClass.add("job-gauge")
-        hgrow_=(Priority.ALWAYS)
-        progressBar() { bar ?=>
-          bar.node.getStyleClass.add("job-meter")
-          bar.node.setMaxWidth(Double.MaxValue)
-          val ratio = job.progress.asObservable.map[java.lang.Number](value => java.lang.Double.valueOf(fraction(value)))
-          val progress = bar.node.progressProperty()
-          progress.bind(ratio)
-          bar.addSubscription(() => progress.unbind())
+      vbox {
+        addClass("job-gauge")
+        hgrow = Priority.ALWAYS
+        progressBar() {
+          addClass("job-meter")
+          maxWidth = Double.MaxValue
+          progress = job.progress.asObservable.map[Double](value => fraction(value))
         }
-        label(metrics) { line ?=> line.node.getStyleClass.add("job-metrics") }
+        label(metrics) { addClass("job-metrics") }
       }
 
-      val status = job.error.asObservable.flatMap {
-        case Some(error) => language.text(Catalog.toRuntimeMessage(error.toMessage))
-        case None =>
-          snapshot.asObservable.flatMap { (value, progress) =>
-            val stateText = Catalog.text(s"jobs.state.$value")
+      val status = computed {
+        job.error() match
+          case Some(error) => Texts.of(error.toMessage).text()
+          case None =>
+            val (value, progress) = snapshot()
+            val stateText         = Texts.jobState(value).text()
             if progress.skipped > 0 then
-              stateText.flatMap(head => Catalog.text("jobs.skipped", "count" -> progress.skipped).map(tail => s"$head · $tail"))
+              val count = progress.skipped
+              s"$stateText · ${i18n"skipped $count".text()}"
             else stateText
-          }
       }
-      label(status) { line ?=> line.node.getStyleClass.add("job-state") }
+      label(status) { addClass("job-state") }
 
       val pausable = computed { Set(JobState.Scanning, JobState.Running, JobState.Paused).contains(job.state()) }
       val cancellable = computed { job.state().active }
-      val pauseText = state.flatMap { value =>
-        Catalog.text(if value == JobState.Paused then "jobs.resume" else "jobs.pause")
-      }
+      val pauseText = computed((if job.state() == JobState.Paused then i18n"Resume" else i18n"Pause").text())
       // Fixed-width action area keeps the meters of all rows aligned.
-      hbox { actions ?=>
-        actions.node.getStyleClass.add("job-actions")
-        actions.node.setAlignment(Pos.CENTER_RIGHT)
+      hbox {
+        addClass("job-actions")
+        alignment = Pos.CENTER_RIGHT
         actionButton(Action.enabled(pauseText, pausable.asObservableBoolean)(manager.togglePause(job)), pausable.asObservable)
-        actionButton(Action.enabled(Catalog.text("jobs.cancel"), cancellable.asObservableBoolean)(manager.cancel(job)), cancellable.asObservable)
+        actionButton(Action.enabled(i18n"Cancel", cancellable.asObservableBoolean)(manager.cancel(job)), cancellable.asObservable)
       }
     }
+
+  /** A search (§11): no known total, so the meter runs until it ends; hits and folders as metrics. */
+  private def renderSearch(manager: JobManager, job: SearchJob)(using AbstractComponent, I18nRuntime): Unit =
+    val language = summon[I18nRuntime]
+    hbox {
+      val state = job.state.asObservable
+      rowStyle(state)
+
+      vbox {
+        addClass("job-text")
+        label(Texts.command("search.open")) { addClass("job-title") }
+        val pattern = job.request.pattern
+        val target = job.request.root.displayString
+        label(i18n"“$pattern” in $target") { addClass("job-detail") }
+      }
+
+      vbox {
+        addClass("job-gauge")
+        hgrow = Priority.ALWAYS
+        progressBar() {
+          addClass("job-meter")
+          maxWidth = Double.MaxValue
+          progress = state.map[Double](value => if value.active then -1.0 else 1.0)
+        }
+        val counts = computed { (job.hits().size, job.folders()) }
+        val metrics = computed {
+          val (hits, folders) = counts()
+          i18n"$hits hits · $folders folders".text()
+        }
+        label(metrics) { addClass("job-metrics") }
+      }
+
+      val status = computed {
+        job.error() match
+          case Some(error) => Texts.of(error.toMessage).text()
+          case None        => Texts.jobState(job.state()).text()
+      }
+      label(status) { addClass("job-state") }
+
+      val cancellable = computed { job.state().active }
+      hbox {
+        addClass("job-actions")
+        alignment = Pos.CENTER_RIGHT
+        actionButton(Action.enabled(i18n"Cancel", cancellable.asObservableBoolean)(manager.cancel(job)), cancellable.asObservable)
+      }
+    }
+
+  /** Style of a job row: `job-row`, and one of the state pseudo-classes (`:running`, `:failed`, ...). */
+  private def rowStyle(state: ObservableValue[JobState])(using HBox): Unit =
+    addClass("job-row")
+    alignment = Pos.CENTER_LEFT
+    stateNames.foreach(name => pseudoClass(name, state.map[Boolean](value => stateClass(value) == name)))
 
   private def actionButton(action: Action, shown: ObservableValue[Boolean])(using AbstractComponent): Unit =
     button(action) { control ?=>
-      control.node.getStyleClass.add("job-action")
-      control.node.setFocusTraversable(false)
-      control.addSubscription(shown.subscribe { value =>
-        control.node.setVisible(value)
-        control.node.setManaged(value)
-      })
+      addClass("job-action")
+      focusTraversable = false
+      visibleAndManaged = shown
       ()
     }
 
-  private def describe(request: OperationRequest)(using I18nRuntime): ObservableValue[String] = request match
+  private def describe(request: OperationRequest): RuntimeMessage = request match
     case OperationRequest.Transfer(Vector(source), directory, _, asName) =>
-      Catalog.text("jobs.describe.transferOne", "name" -> asName.getOrElse(source.name), "target" -> directory.displayString)
+      i18n"${named("name", asName.getOrElse(source.name))} to ${named("target", directory.displayString)}"
     case OperationRequest.Transfer(sources, directory, _, _) =>
-      Catalog.text("jobs.describe.transfer", "count" -> sources.size, "target" -> directory.displayString)
-    case OperationRequest.Remove(sources, true)  => Catalog.text("jobs.describe.trash", "count" -> sources.size)
-    case OperationRequest.Remove(sources, false) => Catalog.text("jobs.describe.delete", "count" -> sources.size)
-    case OperationRequest.Rename(source, name)   => Catalog.text("jobs.describe.rename", "name" -> source.name, "target" -> name)
+      i18n"${named("count", sources.size)} entries to ${named("target", directory.displayString)}"
+    case OperationRequest.Remove(sources, true)  => i18n"${named("count", sources.size)} entries to the trash"
+    case OperationRequest.Remove(sources, false) => i18n"${named("count", sources.size)} entries, permanently"
+    case OperationRequest.Rename(source, name) =>
+      i18n"${named("name", source.name)} → ${named("target", name)}"
     case OperationRequest.Create(directory, name, _) =>
-      Catalog.text("jobs.describe.create", "name" -> name, "target" -> directory.displayString)
+      i18n"$name in ${named("target", directory.displayString)}"
+    case OperationRequest.Sync(copies, removals, _) =>
+      i18n"Synchronize: ${named("copies", copies.size)} to copy, ${named("removals", removals.size)} to delete"
+    case OperationRequest.Relocate(moves, _) => i18n"Rename ${named("count", moves.size)} entries"
+    case OperationRequest.Restore(entries)  => i18n"${named("count", entries.size)} entries back from the trash"
 
   private def fraction(value: OperationProgress): Double =
     if value.totalBytes > 0L && value.skipped == 0L then math.min(1.0, value.bytesDone.toDouble / value.totalBytes)
     else if value.totalItems > 0L then math.min(1.0, (value.itemsDone + value.skipped).toDouble / value.totalItems)
     else -1.0
 
-  private def metricsText(value: OperationProgress, locale: Locale)(using I18nRuntime): ObservableValue[String] =
+  private def metricsText(value: OperationProgress, locale: Locale): RuntimeMessage =
     val ratio = fraction(value)
     val percent = if ratio < 0 then 0 else math.round(ratio * 100).toInt
-    if value.totalBytes > 0L then
-      Catalog.text(
-        "jobs.metrics",
-        "done" -> RowFormatting.formatBytes(value.bytesDone, locale),
-        "total" -> RowFormatting.formatBytes(value.totalBytes, locale),
-        "percent" -> percent
-      )
-    else Catalog.text("jobs.metrics", "done" -> value.itemsDone, "total" -> value.totalItems, "percent" -> percent)
-
-  private def formatDuration(seconds: Long): String =
-    if seconds < 60 then s"$seconds s"
-    else if seconds < 3600 then f"${seconds / 60}%d:${seconds % 60}%02d min"
-    else f"${seconds / 3600}%d:${seconds % 3600 / 60}%02d h"
+    val (done, total) =
+      if value.totalBytes > 0L then
+        (RowFormatting.formatBytes(value.bytesDone, locale), RowFormatting.formatBytes(value.totalBytes, locale))
+      else (value.itemsDone.toString, value.totalItems.toString)
+    i18n"$done / $total · $percent %"
 
   /** Byte rate since the first running sample; the job model keeps no timestamps. */
   private final class RateMeter:

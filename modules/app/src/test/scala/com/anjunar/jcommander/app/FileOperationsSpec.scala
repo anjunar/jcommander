@@ -17,10 +17,10 @@ import com.anjunar.jcommander.vfs.local.LocalVfsProvider
 final class FileOperationsSpec extends AnyFunSuite:
   private def withFiles(test: (Path, StreamOperationEngine) => Unit): Unit =
     val directory = Files.createTempDirectory("jcommander-operations")
-    val provider = new LocalVfsProvider
+    val local = new LocalVfsProvider
     val mounts = new MountManager:
       override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
-        Using.resource(provider.open(root))(use)
+        Using.resource(local.open(root))(use)
       override def close(): Unit = ()
     try test(directory, new StreamOperationEngine(mounts, new PortableTrashService))
     finally
@@ -60,6 +60,90 @@ final class FileOperationsSpec extends AnyFunSuite:
       engine.run(OperationRequest.Transfer(Vector(loc(source)), loc(moved), move = true), _ => (), control)
       assert(!Files.exists(source))
       assert(Files.readString(moved.resolve("folder").resolve("both.txt")) == "new")
+    }
+
+  test("synchronizing replaces files, merges folders and deletes without asking"):
+    withFiles { (base, engine) =>
+      val left  = Files.createDirectory(base.resolve("left"))
+      val right = Files.createDirectory(base.resolve("right"))
+      Files.writeString(left.resolve("Readme.md"), "new readme")
+      Files.writeString(right.resolve("README.md"), "old")
+      Files.createDirectories(left.resolve("docs").resolve("deep"))
+      Files.writeString(left.resolve("docs").resolve("deep").resolve("a.txt"), "a")
+      Files.createDirectories(right.resolve("docs"))
+      Files.writeString(right.resolve("docs").resolve("keep.txt"), "keep")
+      Files.writeString(right.resolve("extra.txt"), "extra")
+      Files.writeString(right.resolve("back.txt"), "back")
+      val control = new Control(question => fail(s"Unexpected operation question: $question"))
+      val events  = Vector.newBuilder[OperationEvent]
+
+      engine.run(
+        OperationRequest.Sync(
+          copies = Vector(
+            loc(left.resolve("Readme.md")) -> loc(right.resolve("README.md")),
+            loc(left.resolve("docs")) -> loc(right.resolve("docs")),
+            loc(right.resolve("back.txt")) -> loc(left.resolve("back.txt"))
+          ),
+          removals = Vector(loc(right.resolve("extra.txt"))),
+          trash = false
+        ),
+        events += _,
+        control
+      )
+      // The exact target keeps the case of its side; the folder is merged, not replaced.
+      assert(Files.readString(right.resolve("README.md")) == "new readme")
+      Using.resource(Files.list(right)) { names =>
+        assert(names.iterator().asScala.map(_.getFileName.toString).toSet == Set("README.md", "docs", "back.txt"))
+      }
+      assert(Files.readString(right.resolve("docs").resolve("deep").resolve("a.txt")) == "a")
+      assert(Files.readString(right.resolve("docs").resolve("keep.txt")) == "keep")
+      assert(Files.readString(left.resolve("back.txt")) == "back")
+      assert(!Files.exists(right.resolve("extra.txt")))
+      assert(events.result().exists {
+        case OperationEvent.Scanned(items, _) => items == 6L
+        case _                                => false
+      })
+    }
+
+  test("relocating swaps names, changes only the case, follows chains and asks for foreign targets"):
+    withFiles { (base, engine) =>
+      def write(name: String) = Files.writeString(base.resolve(name), name)
+      Seq("a.txt", "b.txt", "lower.txt", "one.txt", "two.txt", "blocked.txt", "taken.txt").foreach(write)
+      Files.createDirectory(base.resolve("folder"))
+      val questions = Vector.newBuilder[OperationQuestion]
+      val control = new Control({ question =>
+        questions += question
+        OperationDecision(OperationAction.Skip)
+      })
+      def at(name: String) = loc(base.resolve(name))
+
+      engine.run(
+        OperationRequest.Relocate(
+          Vector(
+            at("a.txt")       -> at("b.txt"),
+            at("b.txt")       -> at("a.txt"),
+            at("lower.txt")   -> at("LOWER.txt"),
+            at("one.txt")     -> at("two.txt"),
+            at("two.txt")     -> at("three.txt"),
+            at("blocked.txt") -> at("taken.txt"),
+            at("folder")      -> at("Folder2")
+          )
+        ),
+        _ => (),
+        control
+      )
+      assert(Files.readString(base.resolve("b.txt")) == "a.txt")
+      assert(Files.readString(base.resolve("a.txt")) == "b.txt")
+      Using.resource(Files.list(base)) { listed =>
+        val names = listed.iterator().asScala.map(_.getFileName.toString).toSet
+        assert(names == Set("a.txt", "b.txt", "LOWER.txt", "two.txt", "three.txt", "blocked.txt", "taken.txt", "Folder2"))
+      }
+      assert(Files.readString(base.resolve("two.txt")) == "one.txt")
+      assert(Files.readString(base.resolve("three.txt")) == "two.txt")
+      // Only the target that is not part of the batch asks; skipping leaves both files alone.
+      assert(questions.result().size == 1)
+      assert(Files.readString(base.resolve("taken.txt")) == "taken.txt")
+      assert(Files.readString(base.resolve("blocked.txt")) == "blocked.txt")
     }
 
   test("cancelling while writing a replacement leaves the old target and source intact"):

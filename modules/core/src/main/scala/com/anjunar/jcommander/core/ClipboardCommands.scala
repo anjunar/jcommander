@@ -3,9 +3,13 @@ package com.anjunar.jcommander.core
 import com.anjunar.jcommander.domain.{Message, OperationRequest}
 import com.anjunar.jcommander.spi.{ClipboardFiles, FileClipboard, Interaction}
 import com.anjunar.scalaee.cdi.inject.Singleton
+import com.anjunar.scalaee.property.ReadOnlyProperty
 
 @Singleton
 class ClipboardCommands(clipboard: FileClipboard, operations: OperationService, interaction: Interaction) extends CommandSet:
+  override def applicable(id: String, workspace: Workspace): Option[ReadOnlyProperty[Boolean]] =
+    Option.when(id == "clipboard.copy" || id == "clipboard.cut")(Applicable.entries(workspace))
+
   @Command("clipboard.copy")
   def copy(selection: HasSelection): Unit = write(selection, move = false)
 

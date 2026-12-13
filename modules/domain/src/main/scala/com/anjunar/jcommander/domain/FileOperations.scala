@@ -1,10 +1,28 @@
 package com.anjunar.jcommander.domain
 
+import java.time.Instant
+
 enum OperationRequest:
   case Transfer(sources: Vector[Location], directory: Location, move: Boolean, asName: Option[String] = None)
   case Rename(source: Location, name: String)
   case Create(directory: Location, name: String, folder: Boolean)
   case Remove(sources: Vector[Location], trash: Boolean)
+
+  /** Synchronizing two folders ([[SyncPlan]]): every copy lands on its exact target path, replacing a
+    * file and merging into a folder found there without asking; removals go to the trash when `trash`.
+    */
+  case Sync(copies: Vector[(Location, Location)], removals: Vector[Location], trash: Boolean)
+
+  /** Renames or moves entries within their root to exact new paths, as one job: the multi-rename,
+    * and undoing a move. Moves whose target is another moved entry, or only differs from it in case,
+    * go through a temporary name, so names can be swapped. `command` is the command it runs for.
+    */
+  case Relocate(moves: Vector[(Location, Location)], command: String = "file.multiRename")
+
+  /** Takes entries back out of the trash to where they were (`edit.undo`): each the newest the trash holds
+    * of its location that went there at the given time or later.
+    */
+  case Restore(entries: Vector[(Location, Instant)])
 
   def commandId: String = this match
     case Transfer(_, _, true, _)        => "file.move"
@@ -15,6 +33,9 @@ enum OperationRequest:
     case Create(_, _, false)            => "file.newFile"
     case Remove(_, true)                => "file.trash"
     case Remove(_, false)               => "file.delete"
+    case Sync(_, _, _)                  => "compare.sync"
+    case Relocate(_, command)           => command
+    case Restore(_)                     => "edit.undo"
 
 object OperationRequest:
   def child(directory: Location, name: String): Location =

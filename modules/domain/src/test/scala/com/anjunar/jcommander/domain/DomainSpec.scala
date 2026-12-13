@@ -39,6 +39,30 @@ final class DomainSpec extends AnyFunSuite:
     assert(inZip.parent.contains(zipRoot))
     assert(zipRoot.parent.contains(winSub))
 
+  test("An entry is only newer than another by whole seconds"):
+    val base = java.time.Instant.parse("2026-12-05T17:32:24Z")
+    def file(at: java.time.Instant) = Entry("long.txt", EntryKind.File, Some(1L), Some(at))
+    assert(!file(base.plusMillis(480)).newerThan(file(base)))
+    assert(file(base.plusSeconds(1)).newerThan(file(base)))
+    assert(!file(base).newerThan(file(base.plusSeconds(1))))
+    assert(!file(base).newerThan(Entry("x", EntryKind.File, None, None)))
+
+  test("An archive on a local disk reads like a folder and its path leads back into it"):
+    val zipFile = Location(RootRef.Local, VfsPath(Seq("C:", "Temp", "bundle.zip")))
+    val inZip   = Location(RootRef.Archive(zipFile), VfsPath(Seq("docs", "api")))
+    val zipRoot = Location(RootRef.Archive(zipFile), VfsPath.Root)
+    val sep     = if zipFile.displayString.contains('\\') then "\\" else "/"
+    assert(inZip.displayString == zipFile.displayString + sep + "docs" + sep + "api")
+    assert(zipRoot.displayString == zipFile.displayString)
+
+    assert(Location.resolveUserInput(inZip.displayString, Some(inZip)) == Right(inZip))
+    assert(Location.resolveUserInput(zipRoot.displayString, Some(inZip)) == Right(zipRoot))
+    assert(Location.resolveUserInput("C:\\Temp\\bundle.zip\\docs", Some(zipRoot)) == Right(inZip.parent.get))
+    assert(Location.resolveUserInput("\\Temp\\bundle.zip\\docs", Some(zipRoot)) == Right(inZip.parent.get))
+    // Leaving the archive by path is a plain local folder again.
+    assert(Location.resolveUserInput("C:\\Temp", Some(inZip)) == Right(Location(RootRef.Local, VfsPath(Seq("C:", "Temp")))))
+    assert(Location.resolveUserInput(inZip.toUri, None) == Right(inZip))
+
   test("EntrySorting keeps '..' at top, folders first in both directions, and sorts naturally"):
     val base   = Location(RootRef.Local, VfsPath(Seq("C:", "work")))
     val parent = Item(base.parent.get, Entry("..", EntryKind.Directory, None, None), isParentLink = true)

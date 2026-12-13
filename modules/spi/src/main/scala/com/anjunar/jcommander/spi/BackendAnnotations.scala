@@ -22,6 +22,16 @@ object Os:
     else if raw.startsWith("linux") then Linux
     else Any
 
+/** The delivered build is a GraalVM native image (§13); tests and `sbt run` are not. */
+object NativeImage:
+  /** Set by the image's runtime, as `org.graalvm.nativeimage.ImageInfo.inImageRuntimeCode` reads it. */
+  def running: Boolean = System.getProperty("org.graalvm.nativeimage.imagecode") == "runtime"
+
+  /** AWT in a native image works on Windows and Linux; on macOS it is not supported yet, so backends that need it
+    * stand back there and the next backend takes over.
+    */
+  def awtAvailable: Boolean = !(running && Os.current == Os.MacOs)
+
 /** Marks a platform backend bean as a candidate so `@Default` injection resolves solely to the
   * producer in `jcommander-core` (§5.3).
   */

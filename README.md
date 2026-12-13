@@ -8,7 +8,7 @@ Dateioperationen laufen nacheinander in einer Auftragswarteschlange. Im Hauptfen
 
 Dateien lassen sich zwischen Panels oder auf einen Ordner ziehen. Markierte Einträge werden gemeinsam gezogen, wenn der Zug auf einem markierten Eintrag beginnt. Das Ablegen ruft dieselben Kopier- und Verschiebeaufträge wie die Tastatur auf. Unter Windows erzwingt Strg eine Kopie und Umschalt das Verschieben zwischen JCommander-Panels oder Ordnern. Dateien aus externen Anwendungen werden beim Ablegen in JCommander kopiert.
 
-Die Oberfläche verwendet `scala-jfx`. Scala EE CDI erstellt und verbindet die Dienste für Dateisystem und Einstellungen. Scala EE Reflection erzeugt beim Build deren Metadaten. Die UI bietet **Deutsch** und **Englisch**. Beim ersten Start bestimmt die Systemsprache die Auswahl, danach gilt die in **F1 → Einstellungen** gespeicherte Sprache.
+Die Oberfläche verwendet `scala-jfx`. Scala EE CDI erstellt und verbindet die Dienste für Dateisystem und Einstellungen. Scala EE Reflection erzeugt beim Build deren Metadaten. Die UI gibt es in 16 Sprachen: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch (Brasilien), Schwedisch, Türkisch, Tschechisch, Russisch, Ukrainisch, Japanisch, Koreanisch und Chinesisch (vereinfacht). Voreingestellt ist **Systemstandard**: Die Oberfläche folgt der Anzeigesprache des Systems (sonst Englisch). In **F1 → Einstellungen** lässt sich eine feste Sprache wählen.
 
 ## Start
 
@@ -87,6 +87,24 @@ Der Build legt die DLL unter `target/native/windows-x64` ab. Beim Start über sb
 | Strg+C / Strg+X / Strg+V | Kopieren, innerhalb von JCommander ausschneiden, einfügen |
 | F9 / F10 | Externes Terminal im aktuellen Ordner öffnen, beenden |
 | Strg+D | Favoriten öffnen |
+
+## Lizenz
+
+JCommander läuft 30 Tage als Testversion; der Fensterkopf zeigt die verbleibenden Tage. Danach fragt das Programm beim Start nach einem Lizenzschlüssel. **Datei → Lizenz** zeigt den Status, nimmt einen Schlüssel an und nennt Version und Build. Ein persönlicher Build trägt die Lizenz seines Käufers bereits in sich und startet lizenziert. Geprüft wird offline, ohne Verbindung zum Shop.
+
+Schlüssel und persönliche Builds stellt der Verkäufer mit `licenseTool` aus; Format, Ablageorte und Befehle stehen in [ARCHITECTURE.md §18](ARCHITECTURE.md#18-lizenzierung).
+
+```powershell
+sbt --server "licenseTool/run issue --name \"Anna Muster\" --email anna@example.org"
+```
+
+```powershell
+sbt --server nativeImage "licenseTool/run personalize --name \"Anna Muster\" --email anna@example.org"
+```
+
+```powershell
+sbt --server "licenseTool/run inspect target/customers/<Lizenznummer>/image/JCommander.exe"
+```
 
 ## Prüfung
 

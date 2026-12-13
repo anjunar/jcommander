@@ -1,8 +1,8 @@
 package com.anjunar.jcommander.ui
 
-import javafx.scene.Node
 import javafx.util.Subscription
 
+import com.anjunar.scalaee.ui.javafx.component.NodeComponent
 import com.anjunar.scalaee.cdi.inject.Singleton
 
 /** Drive buttons of the panels, so the root picker opens at the right panel even when a keyboard
@@ -11,17 +11,12 @@ import com.anjunar.scalaee.cdi.inject.Singleton
   */
 @Singleton
 class PanelAnchors:
-  private var anchors = Vector.empty[(String, Node)]
+  private var anchors = Vector.empty[(String, NodeComponent[?])]
 
-  def register(panelId: String, node: Node): Subscription =
-    val entry = panelId -> node
+  def register(panelId: String, button: NodeComponent[?]): Subscription =
+    val entry = panelId -> button
     anchors = anchors :+ entry
     () => anchors = anchors.filterNot(_ eq entry)
 
-  def driveButton(panelId: String): Option[Node] =
-    anchors.collectFirst { case (id, node) if id == panelId && showing(node) => node }
-
-  private def showing(node: Node): Boolean =
-    val scene = node.getScene
-    scene != null && scene.getWindow != null && scene.getWindow.isShowing &&
-      Iterator.iterate(node)(_.getParent).takeWhile(_ != null).forall(_.isVisible)
+  def driveButton(panelId: String): Option[NodeComponent[?]] =
+    anchors.collectFirst { case (id, button) if id == panelId && button.isShowing => button }

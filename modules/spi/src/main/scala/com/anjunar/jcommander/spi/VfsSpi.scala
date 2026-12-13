@@ -42,14 +42,40 @@ trait WriteChannel extends AutoCloseable:
       summon[Cancel].check()
       write(buf)
 
+/** Positioned read access for viewers and the editor (§4.5). Thread-safe for concurrent reads. */
+trait RandomReadChannel extends AutoCloseable:
+  def size: Long
+
+  /** Reads up to `dst.remaining()` bytes starting at `position`; returns `-1` at or past EOF. */
+  def read(position: Long, dst: ByteBuffer)(using Cancel): Int
+
 /** Blocking, UI-free, cancellable file-system provider SPI (§4.2). */
 @reflect
 trait VfsProvider:
   def scheme: String
   def open(root: RootRef)(using Cancel): VfsSession
 
+  /** Container providers (archives, §4.4): whether a file with this name and these first bytes
+    * (up to 512) can be entered as a folder. `entry.open` then navigates to
+    * `Location(RootRef.Archive(file), VfsPath.Root)`.
+    */
+  def detectsContainer(name: String, head: Array[Byte]): Boolean = false
+
 trait VfsSession extends AutoCloseable:
   def capabilities: Set[VfsCapability]
+
+  /** Positioned reads when the provider offers [[VfsCapability.RandomAccess]]; otherwise `None` and
+    * the core falls back to a temporary local copy (§4.5).
+    */
+  def openRandom(path: VfsPath)(using Cancel): Option[RandomReadChannel] = None
+
+  /** Start folder of the session (remote home directory); `None` means the root. */
+  def home(using Cancel): Option[VfsPath] = None
+
+  /** Makes buffered changes durable (archives rewrite their container here). Engines call it when
+    * a job that wrote into this session ends.
+    */
+  def sync()(using Cancel): Unit = ()
 
   /** Streams directory contents in batches so huge folders render their first batch immediately (§4.2). */
   def list(dir: VfsPath)(using Cancel): Iterator[Seq[Entry]]

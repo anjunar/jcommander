@@ -1,44 +1,55 @@
 package com.anjunar.jcommander.ui
 
+import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomComponent}
+import com.anjunar.scalaee.ui.context.Context
+import com.anjunar.scalaee.ui.i18n.{I18nRuntime, RuntimeMessage, i18n, i18nc}
+import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import javafx.application.Platform
-import javafx.css.PseudoClass
+import javafx.beans.value.ObservableValue
 import javafx.geometry.{Orientation, Pos}
 import javafx.scene.{Node, Scene}
 import javafx.scene.control.{ContentDisplay, TextInputControl}
 import javafx.scene.input.{KeyEvent, MouseEvent}
 import javafx.scene.layout.{Priority, Region}
-import javafx.stage.WindowEvent
 import scala.annotation.tailrec
 
-import com.anjunar.jcommander.core.{CommandRegistry, JobManager, Keymap, QuickSearchable, Workspace}
-import com.anjunar.jcommander.domain.Message
+import com.anjunar.jcommander.core.{CommandRegistry, DisplayMode, HasDisplayMode, JobManager, Keymap, LicenseService, QuickSearchable, Sortable, Workspace}
+import com.anjunar.jcommander.licensing.LicenseStatus
+import com.anjunar.scalaee.ui.i18n.I18n.named
+import com.anjunar.jcommander.domain.{Message, SortKey}
 import com.anjunar.jcommander.spi.Interaction
 import com.anjunar.jcommander.state.{LayoutNode, PanelLayout, SplitLayout, SplitOrientation, StateStore, WindowState}
-import com.anjunar.jcommander.ui.bridge.ComponentBridge.given
-import com.anjunar.jcommander.ui.i18n.Catalog
-import com.anjunar.scala.jfx.control.Action
-import com.anjunar.scala.jfx.control.button.Button.button
-import com.anjunar.scala.jfx.control.container.SplitPane.*
-import com.anjunar.scala.jfx.control.container.TabPane.*
-import com.anjunar.scala.jfx.control.input.Tooltip.tooltip
-import com.anjunar.scala.jfx.control.menu.Menu.menu
-import com.anjunar.scala.jfx.control.menu.MenuBar.menuBar
-import com.anjunar.scala.jfx.control.menu.MenuItem.menuItem
-import com.anjunar.scala.jfx.control.text.Label.label
-import com.anjunar.scala.jfx.core.component.{AbstractComponent, AbstractCustomComponent}
-import com.anjunar.scala.jfx.core.di.Context
-import com.anjunar.scala.jfx.core.dsl.DslLayer.render
-import com.anjunar.scala.jfx.core.dsl.EventDsl.{onAction, onSceneKeyEventFilter, onSceneKeyFilter, sceneModifiers}
-import com.anjunar.scala.jfx.core.dsl.LayoutConstraintsDsl.{hgrow_=, vgrow_=}
-import com.anjunar.scala.jfx.core.i18n.I18nRuntime
-import com.anjunar.scala.jfx.core.input.{KeyChord, KeyModifiers}
-import com.anjunar.scala.jfx.core.layout.HBox.hbox
-import com.anjunar.scala.jfx.core.layout.Region.region
-import com.anjunar.scala.jfx.core.layout.StackPane.stackPane
-import com.anjunar.scala.jfx.core.layout.VBox.vbox
-import com.anjunar.scala.jfx.core.stage.{SceneComponent, StageComponent}
-import com.anjunar.scala.jfx.core.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
-import com.anjunar.scala.jfx.core.statement.DynamicComponentRenderer.dynamic
+import com.anjunar.jcommander.ui.CommanderIcons.{icon, keycap}
+import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
+import com.anjunar.scalaee.ui.javafx.control.Action
+import com.anjunar.scalaee.ui.javafx.control.ControlDsl.{contentDisplay, graphic}
+import com.anjunar.scalaee.ui.javafx.control.button.Button.button
+import com.anjunar.scalaee.ui.javafx.control.container.SplitPane.*
+import com.anjunar.scalaee.ui.javafx.control.container.TabPane.*
+import com.anjunar.scalaee.ui.javafx.control.input.Tooltip.tooltip
+import com.anjunar.scalaee.ui.javafx.control.menu.Menu.menu
+import com.anjunar.scalaee.ui.javafx.control.menu.MenuBar.menuBar
+import com.anjunar.scalaee.ui.javafx.control.menu.MenuItem.{menuItem, shortcutHint}
+import com.anjunar.scalaee.ui.javafx.control.menu.SeparatorMenuItem.separatorMenuItem
+import com.anjunar.scalaee.ui.javafx.control.menu.CheckMenuItem.checkMenuItem
+import com.anjunar.scalaee.ui.javafx.control.text.Label.label
+import com.anjunar.scalaee.ui.dsl.DslLayer.render
+import com.anjunar.scalaee.ui.javafx.dsl.EventDsl.{onAction, onFilter, onSceneKeyEventFilter, onSceneKeyFilter, sceneModifiers}
+import com.anjunar.scalaee.ui.javafx.dsl.LayoutConstraintsDsl.{hgrow, stackAlignment, vgrow}
+import com.anjunar.scalaee.ui.javafx.dsl.LayoutDsl.{alignment, orientation, spacing}
+import com.anjunar.scalaee.ui.javafx.dsl.NodeDsl.{focusTraversable, id, pickOnBounds, visibleAndManaged}
+import com.anjunar.scalaee.ui.javafx.dsl.PseudoClassDsl.pseudoClass
+import com.anjunar.scalaee.ui.javafx.dsl.RegionDsl.{maxHeight, maxWidth, minHeight, minWidth}
+import com.anjunar.scalaee.ui.javafx.dsl.StyleClassDsl.addClass
+import com.anjunar.scalaee.ui.javafx.input.{KeyChord, KeyModifiers}
+import com.anjunar.scalaee.ui.javafx.layout.HBox.hbox
+import com.anjunar.scalaee.ui.javafx.layout.Region.region
+import com.anjunar.scalaee.ui.javafx.layout.StackPane.stackPane
+import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
+import com.anjunar.scalaee.ui.javafx.stage.{SceneComponent, StageComponent}
+import com.anjunar.scalaee.ui.javafx.stage.WindowHeader.{headerEnd, headerStart, windowHeader}
+import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
 import com.anjunar.scalaee.property.{Property, ReadOnlyProperty, computed}
 import com.anjunar.scalaee.property.javafx.*
 
@@ -49,64 +60,163 @@ final case class CommanderServices(
     keymap: Keymap,
     renderers: ViewRenderers,
     jobs: JobManager,
-    interaction: Interaction
+    interaction: Interaction,
+    windows: CommanderWindows,
+    license: LicenseService
 ):
   def action(id: String, showShortcut: Boolean = false)(using AbstractComponent, I18nRuntime): Action =
-    val title = Catalog.text(s"command.$id")
+    val title = Texts.command(id).text
     val label =
       if showShortcut then
-        keymap.primaryShortcut(id).asObservable.flatMap {
-          case Some(key) => title.map(name => s"$name    $key")
-          case None      => title
+        val shortcut = keymap.primaryShortcut(id)
+        computed {
+          shortcut() match
+            case Some(key) => s"${title()}    $key"
+            case None      => title()
         }
       else title
     Action.enabled(label, commands.enabled(id).asObservableBoolean) {
       commands.execute(id)
     }
 
-/** Theme facts that JavaFX needs outside CSS. */
-private[ui] object CommanderTheme:
+  /** Menu entries for commands, `"-"` separating groups. The shortcut stands right-aligned in the
+    * menu's own column; the keymap keeps handling the key.
+    */
+  def commandItems(ids: String*)(using AbstractComponent, I18nRuntime): Unit =
+    ids.foreach {
+      case CommanderServices.Separator => separatorMenuItem()
+      case id =>
+        val hint = keymap.primaryShortcut(id).asObservable.map[String](_.fold("")(Texts.keyLabel))
+        checked(id) match
+          case Some(state) => checkMenuItem(action(id), state.asObservable) { item ?=> shortcutHint = hint }
+          case None        => menuItem(action(id)) { item ?=> shortcutHint = hint }
+    }
+
+  /** The state a command switches, shown as a check mark next to it: the display and sort order of
+    * the active list, and whether hidden files are shown.
+    */
+  private def checked(id: String): Option[ReadOnlyProperty[Boolean]] =
+    def display(mode: String) = computed {
+      workspace.activeView().flatMap(_.capability[HasDisplayMode]).exists(_.display() == mode)
+    }
+    id match
+      case "view.full"         => Some(display(DisplayMode.Full))
+      case "view.brief"        => Some(display(DisplayMode.Brief))
+      case "view.thumbnails"   => Some(display(DisplayMode.Thumbnails))
+      case "view.toggleHidden" => Some(store.state.settings.get.panels.get.showHidden)
+      case s"sort.$key" =>
+        SortKey.fromId(key).map { sortKey =>
+          computed { workspace.activeView().flatMap(_.capability[Sortable]).exists(_.sort().key == sortKey) }
+        }
+      case _ => None
+
+object CommanderServices:
+  /** Separates groups in [[CommanderServices.commandItems]]. */
+  val Separator = "-"
+
+  /** Context menu of entries in the list, brief and thumbnail displays. */
+  val EntryContextMenu: Seq[String] = Seq(
+    "entry.open", "file.view", "file.edit", Separator,
+    "file.rename", "file.copy", "file.move", Separator,
+    "clipboard.copy", "clipboard.cut", "clipboard.paste", Separator,
+    "file.trash", Separator,
+    "file.properties", "file.contextMenu", "view.refresh"
+  )
+
+/** Theme facts that JavaFX needs outside CSS, and the stylesheets every JCommander window uses. */
+object CommanderTheme:
   /** `-jc-canvas` of commander.css / commander-light.css. */
   def canvas(light: Boolean): javafx.scene.paint.Color =
     javafx.scene.paint.Color.web(if light then "#eef0f4" else "#101114")
 
+  /** Code fonts in order of preference; JavaFX CSS takes a single family, and its logical
+    * "Monospaced" is Courier New on Windows.
+    */
+  val CodeFonts: Seq[String] =
+    Seq("Cascadia Mono", "JetBrains Mono", "Consolas", "SF Mono", "Menlo", "DejaVu Sans Mono",
+      "Liberation Mono", "Noto Sans Mono", "Ubuntu Mono")
+
+  /** The first installed code font; "Monospaced" only when none is. */
+  def codeFamily(installed: Set[String]): String = CodeFonts.find(installed).getOrElse("Monospaced")
+
+  /** commander.css with "Monospaced" replaced by the installed code font, as a data URI. */
+  private lazy val baseStylesheet: String =
+    import scala.jdk.CollectionConverters.*
+    val family = codeFamily(javafx.scene.text.Font.getFamilies.asScala.toSet)
+    val source = classOf[CommanderWindow].getResourceAsStream("commander.css")
+    val css =
+      try new String(source.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+      finally source.close()
+    val themed = css.replace("\"Monospaced\"", "\"" + family + "\"")
+    "data:text/css;base64," + java.util.Base64.getEncoder.encodeToString(themed.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+
   def isLight(scene: Scene | Null): Boolean =
     scene != null && scene.getStylesheets.stream().anyMatch(_.endsWith("commander-light.css"))
+
+  /** Whether the theme setting ("system", "light", "dark") currently means the light theme. */
+  def lightness(theme: ObservableValue[String]): ObservableValue[java.lang.Boolean] =
+    val scheme = Platform.getPreferences.colorSchemeProperty()
+    theme.flatMap { value =>
+      if value == "system" then scheme.map[java.lang.Boolean](_ != javafx.application.ColorScheme.DARK)
+      else new javafx.beans.property.ReadOnlyBooleanWrapper(value == "light").getReadOnlyProperty.map[java.lang.Boolean](b => b)
+    }
+
+  /** Gives the scene of `scope` the stylesheets and fill of the theme setting ("system", "light",
+    * "dark"); "system" follows the colour scheme of the operating system.
+    */
+  def follow(theme: ObservableValue[String])(using scope: AbstractComponent): Unit =
+    SceneComponent.enclosing(scope).foreach { sceneComponent =>
+      given SceneComponent = sceneComponent
+      val base   = baseStylesheet
+      val light  = classOf[CommanderWindow].getResource("commander-light.css").toExternalForm
+      val isLight = lightness(theme)
+      SceneComponent.stylesheets = isLight.map[Seq[String]](lightNow => if lightNow then Seq(base, light) else Seq(base))
+      // The system window buttons pick their colours from the scene fill (-jc-canvas of the theme).
+      sceneComponent.ownFx(isLight.subscribe(lightNow => SceneComponent.fill = canvas(lightNow)))
+    }
 
 private object CommanderContext:
   val services = Context.create[CommanderServices]("JCommander services")
   val language = Context.create[I18nRuntime]("JCommander language")
 
-final class CommanderWindow(state: WindowState, services: CommanderServices) extends AbstractCustomComponent:
+/** A commander window (§7.1). The primary window ends the application when it closes and opens the
+  * further windows of the session (`window.new`, `tab.detach`); a further window only leaves the session.
+  */
+final class CommanderWindow(state: WindowState, services: CommanderServices, primary: Boolean = true)
+    extends AbstractCustomComponent:
   import services.{commands, keymap, store, workspace}
 
   /** Modifier layer latched by clicking a chip in the command bar; held keys add to it. */
   private val latched = Property(KeyModifiers.None)
+  private val further = scala.collection.mutable.Map.empty[WindowState, StageComponent]
 
   override def compose(): Unit =
     val general = store.state.settings.get.general.get
-    given I18nRuntime = Catalog.createRuntime(Some(general.locale.get))
+    // The runtime of the tree's environment, set to the saved language (Scala EE UI 9.1).
+    given I18nRuntime = environment.i18n
+    environment.i18n.setLocale(Languages.localeFor(general.locale.get))
     given AbstractComponent = this
     CommanderContext.services.provide(services)
     CommanderContext.language.provide(summon[I18nRuntime])
     val language = summon[I18nRuntime]
-    addSubscription(general.locale.asObservable.subscribe(code => language.setLocale(Catalog.localeForCode(code))))
+    this.ownFx(general.locale.asObservable.subscribe(code => language.setLocale(Languages.localeFor(code))))
+    val registration = services.windows.register(this)
+    this.ownFx(() => registration.close())
+    StageComponent.onWindowFocus(focused => if focused then services.windows.focus(this))
 
     val sceneComponent = SceneComponent.enclosing(this).get
-    val scene = sceneComponent.scene
     restoreGeometry(sceneComponent.parent.collect { case parent: StageComponent => parent }.get)
-    val stage = scene.getWindow
-    val closeRequest: javafx.event.EventHandler[WindowEvent] = event =>
-      if !confirmQuit() then event.consume()
-    stage.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, closeRequest)
-    addSubscription(() => stage.removeEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, closeRequest))
-    val quit = workspace.onQuitRequested(() => if confirmQuit() then Platform.exit())
-    addSubscription(() => quit.close())
-    addSubscription(general.theme.asObservable.subscribe(theme => applyTheme(scene, theme)))
+    if primary then
+      StageComponent.onWindowCloseRequest(() => confirmQuit())
+      val quit = workspace.onQuitRequested(() => if confirmQuit() then Platform.exit())
+      this.ownFx(() => quit.close())
+      this.ownFx(workspace.windows.asObservableList.subscribe(() => syncFurtherWindows()))
+      syncFurtherWindows()
+    CommanderTheme.follow(general.theme.asObservable)
 
     render(this) {
       vbox { root ?=>
-        root.node.setId("commander")
+        id = "commander"
         val held = Property(KeyModifiers.None)
         held.follow(sceneModifiers(using root))
         val modifiers = computed {
@@ -123,18 +233,20 @@ final class CommanderWindow(state: WindowState, services: CommanderServices) ext
         onSceneKeyEventFilter(KeyEvent.KEY_TYPED)(handleTyping)
         // The header replaces the native title bar and therefore spans the full window width.
         header()
-        vbox { body ?=>
-          body.node.getStyleClass.add("commander-body")
-          vgrow_=(Priority.ALWAYS)
-          vbox { layout ?=>
-            vgrow_=(Priority.ALWAYS)
+        vbox {
+          addClass("commander-body")
+          vgrow = Priority.ALWAYS
+          vbox {
+            vgrow = Priority.ALWAYS
             renderLayout(state.layout.asObservable)
           }
-          val status = workspace.notice.asObservable.flatMap {
-            case Some(message) => language.text(Catalog.toRuntimeMessage(message))
-            case None          => language.text(Catalog.toRuntimeMessage("status.empty"))
+          // A blank line keeps the status line its height while there is no notice.
+          val status = computed {
+            workspace.notice() match
+              case Some(message) => Texts.of(message).text()
+              case None          => " "
           }
-          label(status) { line ?=> line.node.setId("status-line") }
+          label(status) { id = "status-line" }
           JobPanel.render(services.jobs)
           commandBar(modifiers)
         }
@@ -145,95 +257,127 @@ final class CommanderWindow(state: WindowState, services: CommanderServices) ext
     * puts the system buttons left (macOS) or right (Windows, Linux) of these sections.
     */
   private def header()(using AbstractComponent, I18nRuntime): Unit =
-    windowHeader() { header ?=>
-      header.node.getStyleClass.add("app-header")
+    windowHeader() {
+      addClass("app-header")
       headerStart {
         menuBar {
-          commandMenu("menu.file", "entry.open", "file.rename", "file.copy", "file.copyAs", "file.move",
-            "file.makeDirectory", "file.newFile", "clipboard.copy", "clipboard.cut", "clipboard.paste",
-            "file.trash", "file.delete", "file.properties", "app.settings", "app.quit")
-          commandMenu("menu.mark", "mark.toggle", "mark.invert", "mark.all")
-          commandMenu("menu.navigate", "nav.parent", "nav.root", "view.refresh", "panel.roots.left",
-            "panel.roots.right", "favorites.show", "terminal.open")
-          commandMenu("menu.view", "view.toggleHidden", "sort.name", "sort.extension", "sort.date", "sort.size",
-            "tab.new", "tab.close", "panel.swap", "layout.splitHorizontal", "layout.splitVertical", "panel.close")
+          commandMenu(i18n"File", "entry.open", "file.view", "file.edit", "-", "edit.undo", "-", "file.rename", "file.multiRename", "file.copy",
+            "file.copyAs", "file.move", "file.makeDirectory", "file.newFile", "-", "clipboard.copy", "clipboard.cut",
+            "clipboard.paste", "-", "file.trash", "file.delete", "-", "archive.pack", "archive.unpack", "-",
+            "file.properties", "file.contextMenu", "-", "app.settings", "app.license", "app.quit")
+          commandMenu(i18n"Mark", "mark.toggle", "mark.invert", "mark.all", "-", "mark.byPattern", "mark.unmarkByPattern", "-", "compare.mark")
+          commandMenu(i18n"Navigate", "nav.back", "nav.forward", "nav.parent", "nav.root", "view.refresh", "-", "panel.roots.left",
+            "panel.roots.right", "favorites.show", "remote.connect", "-", "terminal.open", "terminal.focus",
+            "terminal.external")
+          commandMenu(i18nc"View"("menu"), "view.full", "view.brief", "view.thumbnails", "-", "view.tree",
+            "view.quickView", "view.info", "jobs.show", "-", "view.toggleHidden", "-", "sort.name", "sort.extension",
+            "sort.date", "sort.size")
+          commandMenu(i18n"Tools", "app.commandPalette", "-", "compare.sync", "compare.mark", "file.compare", "-", "file.checksum",
+            "file.verifyChecksums", "-", "tool.run", "tool.configure")
+          commandMenu(i18n"Window", "tab.new", "tab.close", "tab.detach", "-", "window.new", "panel.swap",
+            "layout.splitHorizontal", "layout.splitVertical", "panel.close")
         }
       }
-      headerEnd { searchButton() }
+      headerEnd {
+        trialChip()
+        searchButton()
+      }
+    }
+
+  /** During the trial the days left, opening the license dialog (§18); gone once licensed. */
+  private def trialChip()(using AbstractComponent, I18nRuntime): Unit =
+    val status = services.license.status
+    val days = computed {
+      status() match
+        case LicenseStatus.Trial(left, _) => Some(left)
+        case _                            => None
+    }
+    val title = computed {
+      days() match
+        case Some(left) => i18n"Trial version: ${named("days", left)} days left".text()
+        case None       => ""
+    }
+    button(Action(title) { commands.execute("app.license") }) { chip ?=>
+      addClass("trial-chip")
+      focusTraversable = false
+      minWidth = Region.USE_PREF_SIZE
+      visibleAndManaged = computed { days().isDefined }.asObservable
+      ()
     }
 
   private def searchButton()(using AbstractComponent, I18nRuntime): Unit =
-      button(services.action("search.open")) { search ?=>
-        search.node.getStyleClass.add("search-button")
-        search.node.setFocusTraversable(false)
-        val caption = new javafx.scene.control.Label
-        caption.textProperty().bind(Catalog.text("command.search.open"))
-        val shortcut = CommanderIcons.keycap("")
-        shortcut.textProperty().bind(keymap.primaryShortcut("search.open").asObservable.map(_.getOrElse("")))
-        search.addSubscription { () =>
-          caption.textProperty().unbind()
-          shortcut.textProperty().unbind()
+    button(services.action("search.open")) { search ?=>
+      addClass("search-button")
+      focusTraversable = false
+      contentDisplay = ContentDisplay.GRAPHIC_ONLY
+      graphic {
+        hbox {
+          spacing = 7.0
+          alignment = Pos.CENTER_LEFT
+          icon(CommanderIcons.search)()
+          label(Texts.command("search.open"))()
+          keycap(keymap.primaryShortcut("search.open").asObservable.map(_.fold("")(Texts.keyLabel)))
         }
-        val content = new javafx.scene.layout.HBox(7, CommanderIcons.search, caption, shortcut)
-        content.setAlignment(Pos.CENTER_LEFT)
-        search.node.setGraphic(content)
-        search.node.setContentDisplay(ContentDisplay.GRAPHIC_ONLY)
       }
+      ()
+    }
 
   /** F1 to F10 projected from the keymap for the current modifier layer (§8.3). */
   private def commandBar(modifiers: ReadOnlyProperty[KeyModifiers])(using AbstractComponent, I18nRuntime): Unit =
-    hbox { bar ?=>
-      bar.node.setId("command-bar")
-      hbox { chips ?=>
-        chips.node.getStyleClass.add("modifier-chips")
-        modifierChip("keys.shift", KeyModifiers.Shift, _.shift, modifiers)
-        modifierChip("keys.alt", KeyModifiers.Alt, _.alt, modifiers)
-        modifierChip("keys.ctrl", KeyModifiers.Ctrl, _.ctrl, modifiers)
+    hbox {
+      id = "command-bar"
+      hbox {
+        addClass("modifier-chips")
+        modifierChip(i18n"Shift", KeyModifiers.Shift, _.shift, modifiers)
+        modifierChip(i18n"Alt", KeyModifiers.Alt, _.alt, modifiers)
+        modifierChip(i18n"Ctrl", KeyModifiers.Ctrl, _.ctrl, modifiers)
       }
       (1 to 10).foreach { slot =>
-        val id = computed {
+        val bound = computed {
           val keys = modifiers()
           keymap.functionBarSlot(keys.ctrl, keys.alt, keys.shift, keys.meta, slot)()
         }
-        val active = computed { id().exists(command => commands.enabled(command)()) }
-        val title = id.asObservable.flatMap {
-          case Some(command) => Catalog.barText(command)
-          case None          => Catalog.text("status.empty").map(_ => "")
+        val active = computed { bound().exists(command => commands.enabled(command)()) }
+        val title = computed {
+          store.state.settings().tools() // a renamed tool renames its button
+          bound() match
+            case Some(command) => commands.dynamicTitle(command).getOrElse(Texts.bar(command).text())
+            case None          => ""
         }
         val run = Action.enabled(title, active.asObservableBoolean) {
-          id.get.foreach(commands.execute)
+          bound.get.foreach(commands.execute)
           latched.set(KeyModifiers.None)
         }
         button(run) { control ?=>
-          control.node.setGraphic(CommanderIcons.keycap(s"F$slot"))
-          control.node.setMaxWidth(Double.MaxValue)
-          control.node.setMinWidth(0)
-          control.node.setFocusTraversable(false)
-          hgrow_=(Priority.ALWAYS)
+          graphic { keycap(s"F$slot") }
+          maxWidth = Double.MaxValue
+          minWidth = 0.0
+          focusTraversable = false
+          hgrow = Priority.ALWAYS
         }
       }
     }
 
   private def modifierChip(
-      key: String,
+      title: RuntimeMessage,
       layer: KeyModifiers,
       isOn: KeyModifiers => Boolean,
       modifiers: ReadOnlyProperty[KeyModifiers]
   )(using AbstractComponent, I18nRuntime): Unit =
-    button(Catalog.text(key)) { chip ?=>
-      chip.node.getStyleClass.add("modifier-chip")
-      chip.node.setFocusTraversable(false)
-      chip.node.setMinWidth(Region.USE_PREF_SIZE)
-      val on = PseudoClass.getPseudoClass("on")
-      chip.addSubscription(modifiers.asObservable.subscribe(value => chip.node.pseudoClassStateChanged(on, isOn(value))))
+    button(title) {
+      addClass("modifier-chip")
+      focusTraversable = false
+      minWidth = Region.USE_PREF_SIZE
+      pseudoClass("on", modifiers.asObservable.map[Boolean](value => isOn(value)))
       onAction { _ => latched.set(if latched.get == layer then KeyModifiers.None else layer) }
       ()
     }
 
-  private def commandMenu(key: String, ids: String*)(using AbstractComponent, I18nRuntime): Unit =
-    menu(Catalog.text(key)) {
-      ids.foreach(id => menuItem(services.action(id, showShortcut = true)))
+  private def commandMenu(title: RuntimeMessage, ids: String*)(using AbstractComponent, I18nRuntime): Unit =
+    menu(title) {
+      services.commandItems(ids*)
     }
+
 
   private def confirmQuit(): Boolean =
     if !services.jobs.active.get then true
@@ -258,34 +402,15 @@ final class CommanderWindow(state: WindowState, services: CommanderServices) ext
     StageComponent.bindStageHeight(height)(using stageComponent)
     StageComponent.bindStageMaximized(maximized)(using stageComponent)
     Seq(x, y, width, height).foreach { metric =>
-      addSubscription(metric.subscribe((_, _) => store.scheduleSave()))
+      this.ownFx(metric.subscribe((_, _) => store.scheduleSave()))
     }
-    addSubscription(maximized.subscribe((_, _) => store.scheduleSave()))
-
-  private def applyTheme(scene: Scene, theme: String): Unit =
-    val base = getClass.getResource("commander.css").toExternalForm
-    val light = getClass.getResource("commander-light.css").toExternalForm
-    def update(systemDark: Boolean): Unit =
-      val isLight = theme == "light" || (theme == "system" && !systemDark)
-      if isLight then scene.getStylesheets.setAll(base, light)
-      else scene.getStylesheets.setAll(base)
-      // The system window buttons pick their colours from the scene fill (-jc-canvas of the theme).
-      scene.setFill(CommanderTheme.canvas(isLight))
-    themeListener.unsubscribe()
-    themeListener =
-      if theme == "system" then
-        Platform.getPreferences.colorSchemeProperty().subscribe(scheme =>
-          update(scheme == javafx.application.ColorScheme.DARK)
-        )
-      else
-        update(false)
-        javafx.util.Subscription.EMPTY
-
-  private var themeListener = javafx.util.Subscription.EMPTY
+    this.ownFx(maximized.subscribe((_, _) => store.scheduleSave()))
 
   private def keyContexts(event: KeyEvent): Seq[String] =
     event.getTarget match
       case _: TextInputControl => Seq("textInput", "global")
+      // The embedded terminal gets every key except its own few bindings (§11).
+      case node: Node if node.getStyleClass.contains("terminal") => Seq("terminal")
       case node: Node if inPanel(node) =>
         workspace.activeView.get.toSeq.map(view => s"view:${view.kind.value}") ++ Seq("panel", "global")
       case _ => Seq("global")
@@ -298,24 +423,55 @@ final class CommanderWindow(state: WindowState, services: CommanderServices) ext
   private def invokeKey(key: String, contexts: Seq[String]): Boolean =
     keymap.resolve(key, contexts).exists(commands.execute)
 
+  /** Set while a key the keymap handled is down: the character it types (Num * after "*", Num + …)
+    * must neither run the command a second time nor land in the quick search. Set before the
+    * command runs, since a dialog it opens lets the character arrive meanwhile.
+    */
+  private var swallowTyped = false
+
   private def handleShortcut(event: KeyEvent): Unit =
-    val handled = KeyChord.fromEvent(event).exists(chord => invokeKey(chord.format, keyContexts(event)))
-    if handled then event.consume()
+    val command = KeyChord.fromEvent(event).flatMap(chord => keymap.resolve(chord.format, keyContexts(event)))
+    swallowTyped = command.isDefined
+    if command.exists(commands.execute) then event.consume()
+    else swallowTyped = false
 
   private def handleTyping(event: KeyEvent): Unit =
     val contexts = keyContexts(event)
     val text = event.getCharacter
-    if contexts.contains("panel") && !event.isControlDown && !event.isAltDown && !event.isMetaDown &&
+    if swallowTyped then
+      swallowTyped = false
+      event.consume()
+    else if contexts.contains("panel") && !event.isControlDown && !event.isAltDown && !event.isMetaDown &&
         text.nonEmpty && !text.exists(c => c.isControl || c.isWhitespace)
     then
       if !(text == "*" && invokeKey(text, contexts)) then
         workspace.activeView.get.flatMap(_.capability[QuickSearchable]).foreach(_.quickSearch(text))
       event.consume()
 
+  /** Opens a window for every further window state of the session and closes those that left it. */
+  private def syncFurtherWindows()(using AbstractComponent): Unit =
+    val wanted = workspace.windows.snapshot.filterNot(_ eq state)
+    further.keys.filterNot(key => wanted.exists(_ eq key)).toVector.foreach { gone =>
+      further.remove(gone).foreach(stage => if !stage.isDisposed then StageComponent.closeWindow()(using stage))
+    }
+    wanted.filterNot(further.contains).foreach { window =>
+      val bounds = window.bounds.get
+      val stage = com.anjunar.scalaee.ui.javafx.component.FxRuntime.openStage(
+        "JCommander",
+        bounds.width.get,
+        bounds.height.get,
+        stageStyle = com.anjunar.scalaee.ui.javafx.stage.WindowHeaderBar.stageStyle
+      ) {
+        com.anjunar.scalaee.ui.dsl.DslLayer.child(new CommanderWindow(window, services, primary = false))(())
+      }
+      further.put(window, stage)
+    }
+
   override protected def onDispose(): Unit =
-    themeListener.unsubscribe()
-    try store.queueFinalSave()
-    finally workspace.close()
+    if primary then
+      try store.queueFinalSave()
+      finally workspace.close()
+    else if workspace.windows.snapshot.exists(_ eq state) then workspace.closeWindow(state)
 
 private def renderLayout(source: javafx.beans.value.ObservableValue[LayoutNode])(using AbstractComponent): Unit =
   dynamic(source.map[AbstractComponent] {
@@ -327,15 +483,14 @@ private final class CommanderSplit(state: SplitLayout) extends AbstractCustomCom
   override def compose(): Unit =
     given AbstractComponent = this
     val store = CommanderContext.services.inject.get.store
-    addSubscription(state.ratio.asObservable.subscribe((_, _) => store.scheduleSave()))
+    this.ownFx(state.ratio.asObservable.subscribe((_, _) => store.scheduleSave()))
     render(this) {
-      splitPane { split ?=>
-        split.node.getStyleClass.add("layout-split")
-        split.node.setOrientation(
+      splitPane {
+        addClass("layout-split")
+        orientation =
           if state.orientation.get == SplitOrientation.Horizontal then Orientation.HORIZONTAL
           else Orientation.VERTICAL
-        )
-        vgrow_=(Priority.ALWAYS)
+        vgrow = Priority.ALWAYS
         renderLayout(state.first.asObservable)
         renderLayout(state.second.asObservable)
         bindDividerPosition(state.ratio.asFxDoubleProperty)
@@ -351,29 +506,38 @@ private final class CommanderPanel(state: PanelLayout) extends AbstractCustomCom
     val panel = services.workspace.panelFor(state)
     val tabsModel = panel.tabs.asObservableList
     val selection = panel.activeIndex.asFxIntegerProperty
-    addSubscription(selection.subscribe((_, _) => services.store.scheduleSave()))
+    this.ownFx(selection.subscribe((_, _) => services.store.scheduleSave()))
     render(this) {
-      vbox { owner ?=>
-        val container = owner.node
-        container.getStyleClass.add("file-panel")
-        container.setMinWidth(135)
-        container.setMinHeight(120)
-        val active = PseudoClass.getPseudoClass("active")
-        owner.addSubscription(panel.isActive.asObservable.subscribe(value => container.pseudoClassStateChanged(active, value)))
-        val activate: javafx.event.EventHandler[MouseEvent] = _ => panel.activate()
-        container.addEventFilter(MouseEvent.MOUSE_PRESSED, activate)
-        owner.addSubscription(() => container.removeEventFilter(MouseEvent.MOUSE_PRESSED, activate))
-        stackPane { frame ?=>
-          frame.node.getStyleClass.add("panel-frame")
-          vgrow_=(Priority.ALWAYS)
-          tabPane(tabsModel, RenderMode.Lazy) { tabsPane ?=>
-            tabsPane.node.getStyleClass.add("panel-tabs")
+      vbox {
+        addClass("file-panel")
+        minWidth = 135.0
+        minHeight = 120.0
+        // Alone in a window (a tab moved out of a panel) the panel fills it like a split would.
+        vgrow = Priority.ALWAYS
+        pseudoClass("active", panel.isActive.asObservable)
+        onFilter(MouseEvent.MOUSE_PRESSED) { event =>
+          panel.activate()
+          // The side buttons of a mouse go back and forward like in a browser.
+          val history = event.getButton match
+            case javafx.scene.input.MouseButton.BACK    => Some("nav.back")
+            case javafx.scene.input.MouseButton.FORWARD => Some("nav.forward")
+            case _                                      => None
+          history.foreach { id =>
+            services.commands.execute(id)
+            event.consume()
+          }
+        }
+        stackPane {
+          addClass("panel-frame")
+          vgrow = Priority.ALWAYS
+          tabPane(tabsModel, RenderMode.Lazy) {
+            addClass("panel-tabs")
             bindSelectedTabIndex(selection)
             onTabReorder(panel.moveTab)
           } { tab => (entry, tabsPane) ?=>
-            val title = tab.view.title.asObservable
-            tabItem(title) { tabComponent ?=>
-              tabClosable_=(tab.closable.asObservableBoolean)
+            val title = computed(Texts.of(tab.view.caption()).text())
+            tabItem(title) {
+              tabClosable = tab.closable.asObservableBoolean
               onTabClose(() => panel.closeTab(tab))
               tabContent {
                 services.renderers.forKind(tab.view.kind).render(tab.view, panel)
@@ -381,31 +545,27 @@ private final class CommanderPanel(state: PanelLayout) extends AbstractCustomCom
             }
           }
           // Sits over the right end of the tab strip: target marker and "new tab".
-          hbox { tools ?=>
-            val node = tools.node
-            node.getStyleClass.add("tab-tools")
-            node.setPickOnBounds(false)
-            node.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE)
-            node.setAlignment(Pos.CENTER_RIGHT)
-            javafx.scene.layout.StackPane.setAlignment(node, Pos.TOP_RIGHT)
-            label(Catalog.text("panel.target")) { chip ?=>
-              chip.node.getStyleClass.add("target-chip")
-              chip.node.setGraphic(CommanderIcons.target)
-              val isTarget = computed { services.workspace.targetPanel().exists(_ eq panel) }
-              chip.addSubscription(isTarget.asObservable.subscribe { shown =>
-                chip.node.setVisible(shown)
-                chip.node.setManaged(shown)
-              })
+          hbox {
+            addClass("tab-tools")
+            pickOnBounds = false
+            maxWidth = Region.USE_PREF_SIZE
+            maxHeight = Region.USE_PREF_SIZE
+            alignment = Pos.CENTER_RIGHT
+            stackAlignment = Pos.TOP_RIGHT
+            label(i18n"Target") {
+              addClass("target-chip")
+              graphic { icon(CommanderIcons.target)() }
+              visibleAndManaged = computed { services.workspace.targetPanel().exists(_ eq panel) }.asObservable
             }
-            button(Action(Catalog.text("command.tab.new")) {
+            button(Action(Texts.command("tab.new")) {
               panel.activate()
               panel.newTab()
             }) { add ?=>
-              add.node.getStyleClass.add("new-tab-button")
-              add.node.setFocusTraversable(false)
-              add.node.setGraphic(CommanderIcons.plus)
-              add.node.setContentDisplay(ContentDisplay.GRAPHIC_ONLY)
-              tooltip(Catalog.text("command.tab.new"))()
+              addClass("new-tab-button")
+              focusTraversable = false
+              contentDisplay = ContentDisplay.GRAPHIC_ONLY
+              graphic { icon(CommanderIcons.plus)() }
+              tooltip(Texts.command("tab.new"))()
               ()
             }
           }

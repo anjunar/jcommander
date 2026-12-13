@@ -136,6 +136,13 @@ final case class Location(root: RootRef, path: VfsPath):
           (head +: tail).mkString(sep)
         case segs =>
           "/" + segs.mkString("/")
+    // An archive on a local disk reads like a folder of that disk: C:\Temp\bundle.zip\docs.
+    case RootRef.Archive(container) if container.root == RootRef.Local =>
+      val base = container.displayString
+      if path.isEmpty then base
+      else
+        val sep = if base.contains('\\') then "\\" else "/"
+        base.stripSuffix(sep) + sep + path.segments.mkString(sep)
     case _ =>
       toUri
 
@@ -198,17 +205,25 @@ object Location:
     */
   def resolveUserInput(input: String, base: Option[Location] = None): Either[String, Location] =
     val trimmed = if input == null then "" else input.trim
+    // A local path that runs through the archive being shown (as its display string reads) stays inside it.
+    def intoOpenArchive(local: Location): Location = base match
+      case Some(Location(archive @ RootRef.Archive(container), _))
+          if container.root == RootRef.Local && local.path.startsWith(container.path) =>
+        Location(archive, VfsPath(local.path.segments.drop(container.path.segments.length)))
+      case _ => local
     if trimmed.isEmpty then Left("Empty location")
     else if trimmed.startsWith("file://") || trimmed.startsWith("archive:") || trimmed.contains("://") then
       parseUri(trimmed)
     else if VfsPath.isWindowsDrive(trimmed.take(2)) && (trimmed.length == 2 || trimmed.charAt(2) == '/' || trimmed.charAt(2) == '\\') then
-      Right(Location(RootRef.Local, VfsPath.of(trimmed)))
+      Right(intoOpenArchive(Location(RootRef.Local, VfsPath.of(trimmed))))
     else if trimmed.startsWith("/") || trimmed.startsWith("\\") then
-      base match
-        case Some(Location(RootRef.Local, p)) if p.segments.headOption.exists(VfsPath.isWindowsDrive) =>
-          Right(Location(RootRef.Local, VfsPath(p.segments.head +: VfsPath.of(trimmed).segments)))
-        case _ =>
-          Right(Location(RootRef.Local, VfsPath.of(trimmed)))
+      val drive = base.flatMap { b =>
+        val local = b.root match
+          case RootRef.Archive(container) => container
+          case _                          => b
+        if local.root == RootRef.Local then local.path.segments.headOption.filter(VfsPath.isWindowsDrive) else None
+      }
+      Right(intoOpenArchive(Location(RootRef.Local, VfsPath(drive.toVector ++ VfsPath.of(trimmed).segments))))
     else
       base match
         case Some(current) => Right(current / trimmed)

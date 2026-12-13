@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  JCommander's Windows installer, built with WiX Toolset 7 by `sbt installer` (project/Installers.scala):
+    wix build JCommander.wxs -arch x64 -ext WixToolset.UI.wixext
+      -d Version=<x.y.z> -d AppDir=<staged native image> -d PackagingDir=<this repository's packaging folder>
+  It installs the native image (JCommander.exe, the AWT libraries beside it, the native library and the Visual C++
+  runtime; no Java runtime) per machine into
+  "Program Files\JCommander", with a start menu entry, an optional desktop shortcut and an entry in "Apps" with the icon.
+  A newer version replaces an older one (MajorUpgrade); the UpgradeCode never changes.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="JCommander"
+           Manufacturer="Anjunar"
+           Version="$(Version)"
+           UpgradeCode="ACFA7173-D705-4632-B907-5D90A1F1CAAF"
+           Scope="perMachine"
+           Language="1033"
+           Codepage="65001">
+    <SummaryInformation Description="JCommander $(Version)" Manufacturer="Anjunar" />
+    <!-- The same version replaces itself too: builds of one version (0.1.0) follow each other while it is developed. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of JCommander is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="JCommanderIcon" SourceFile="$(PackagingDir)\icons\jcommander.ico" />
+    <Property Id="ARPPRODUCTICON" Value="JCommanderIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/anjunar/jcommander" />
+
+    <!-- The installation folder can be changed in the dialog; the license page shows packaging\windows\license.rtf. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(PackagingDir)\windows\license.rtf" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="JCommander" />
+    </StandardDirectory>
+
+    <!-- The whole staged folder, harvested at build time. -->
+    <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(AppDir)\**" />
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="StartMenuJCommander"
+                  Name="JCommander"
+                  Description="Two-panel file manager"
+                  Target="[INSTALLFOLDER]JCommander.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="JCommanderIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Anjunar\JCommander" Name="StartMenuShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*" Condition="INSTALLDESKTOPSHORTCUT">
+        <Shortcut Id="DesktopJCommander"
+                  Name="JCommander"
+                  Description="Two-panel file manager"
+                  Target="[INSTALLFOLDER]JCommander.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="JCommanderIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Anjunar\JCommander" Name="DesktopShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <!-- A desktop shortcut by default; `msiexec /i … INSTALLDESKTOPSHORTCUT=""` leaves it out. -->
+    <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
+
+    <Feature Id="Main" Title="JCommander" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <!-- Offer to start JCommander at the end of the installation. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start JCommander" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchJCommander" Directory="INSTALLFOLDER" ExeCommand="[INSTALLFOLDER]JCommander.exe" Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchJCommander"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

@@ -63,15 +63,43 @@ final class ScriptedInteraction extends Interaction:
   override def chooseVolume(title: Message, volumes: Seq[VolumeInfo]): Option[Location] =
     nextVolume.orElse(volumes.headOption.map(_.location))
 
+  /** The servers the last root picker offered; `nextRootChoice` answers it when set. */
+  var offeredServers: Seq[ServerInfo]    = Nil
+  var nextRootChoice: Option[RootChoice] = None
+
+  override def chooseRoot(
+      panelId: String,
+      current: Option[Location],
+      volumes: Seq[VolumeInfo],
+      servers: Seq[ServerInfo]
+  ): Option[RootChoice] =
+    offeredServers = servers
+    nextRootChoice.orElse(super.chooseRoot(panelId, current, volumes, servers))
+
   override def chooseFavorite(favorites: Seq[(String, Location)]): Option[FavoriteChoice] =
     nextFavorite
 
-  override def editSettings(current: SettingsEdit, supportedLocales: Seq[String]): Option[SettingsEdit] =
+  override def editSettings(current: SettingsEdit): Option[SettingsEdit] =
     nextSettings
 
   override def decideOperation(question: OperationQuestion): OperationDecision =
     operationQuestions += question
     operationAnswers.dequeueFirst(_ => true).getOrElse(OperationDecision(OperationAction.Abort))
+
+  val hostKeyQuestions: mutable.ArrayBuffer[HostKeyQuestion] = mutable.ArrayBuffer.empty
+  var nextHostKey: HostKeyDecision                          = HostKeyDecision.Reject
+  val secretRequests: mutable.ArrayBuffer[SecretRequest]    = mutable.ArrayBuffer.empty
+  val secretAnswers: mutable.Queue[SecretAnswer]            = mutable.Queue.empty
+
+  override def trustHostKey(question: HostKeyQuestion): HostKeyDecision = synchronized {
+    hostKeyQuestions += question
+    nextHostKey
+  }
+
+  override def askSecret(request: SecretRequest): Option[SecretAnswer] = synchronized {
+    secretRequests += request
+    secretAnswers.dequeueFirst(_ => true)
+  }
 
 /** Thread-safe in-memory [[VfsProvider]] for core & presentation tests (§3, §14). */
 final class MemoryVfsProvider(
@@ -271,6 +299,17 @@ final class MemoryVfsProvider(
             dstDir.children.put(dstName, node)
         }
 
+      // A finished copy replaces an existing file in one step, like a rename over it.
+      override def commitCopy(from: VfsPath, to: VfsPath, replace: Boolean)(using Cancel): Unit =
+        lock.synchronized {
+          if replace && to.nonEmpty then
+            val dstDir = resolveDir(to.parent.getOrElse(VfsPath.Root))
+            dstDir.children.get(to.name.get) match
+              case Some(_: DirNode) => throw VfsException(VfsError.AlreadyExists(to.toString))
+              case _                => dstDir.children.remove(to.name.get)
+          rename(from, to)
+        }
+
       override def delete(path: VfsPath)(using Cancel): Unit =
         summon[Cancel].check()
         if path.isEmpty then throw VfsException(VfsError.AccessDenied("/"))
@@ -287,5 +326,23 @@ final class MemoryVfsProvider(
         }
 
       override def localPath(path: VfsPath): Option[Path] = None
+
+      override def openRandom(path: VfsPath)(using Cancel): Option[RandomReadChannel] =
+        summon[Cancel].check()
+        val snapshot = lock.synchronized {
+          resolveNode(path) match
+            case f: FileNode => f.bytes.clone()
+            case _           => throw VfsException(VfsError.NotFound(path.toString))
+        }
+        Some(new RandomReadChannel:
+          override def size: Long = snapshot.length.toLong
+          override def read(position: Long, dst: ByteBuffer)(using Cancel): Int =
+            if position >= snapshot.length then -1
+            else
+              val n = math.min(dst.remaining().toLong, snapshot.length - position).toInt
+              dst.put(snapshot, position.toInt, n)
+              n
+          override def close(): Unit = ()
+        )
 
       override def close(): Unit = ()

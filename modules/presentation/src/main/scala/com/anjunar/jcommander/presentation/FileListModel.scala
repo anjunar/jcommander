@@ -11,6 +11,7 @@ import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.spi.DirectoryWatcher
 import com.anjunar.jcommander.state.*
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
+import com.anjunar.scalaee.json.mapper.annotation.JsonTypeName
 import com.anjunar.scalaee.property.{
   Equality,
   ListProperty,
@@ -25,19 +26,24 @@ import com.anjunar.scalaee.reflection.annotation.reflect
 
 /** Persistent state of a `list` tab (`"kind": "list"` in `config.json`, §7.7, §9.1). */
 @reflect
-@stateKind("list")
+@JsonTypeName("list")
 final class FileListState extends ViewState:
   val location     = Property[Location](Location.home)
   val sort         = Property[SortState](SortState())
   val cursor       = Property[Option[String]](None)
   val columnWidths = MapProperty[String, Double]()
   val columnOrder  = ListProperty[String]()
+  /** `full`, `brief` or `thumbnails` (§7.2): one model, three renderers. */
+  val display      = Property[String](DisplayMode.Full)
 
 enum IconKey:
   case Parent, Folder, Symlink, File
 
 /** Pre-formatted, immutable row value (§7.5 #2). Compared by reference identity (`Equality.reference`)
   * in `ListProperty` so `setAll` on 100k rows avoids structural equality overhead (§7.5 #7).
+  *
+  * @param placeText folder of an entry that lives elsewhere (search results), empty otherwise.
+  * @param gitText   the Git mark of the entry (`M`, `?` …), empty outside a repository or for a clean entry.
   */
 final class FileRow(
     val item: Item,
@@ -49,11 +55,16 @@ final class FileRow(
     val iconKey: IconKey,
     val marked: Boolean,
     val cut: Boolean,
-    val hidden: Boolean
+    val hidden: Boolean,
+    val placeText: String = "",
+    val gitText: String = ""
 ):
   def name: String          = item.name
   def isParentLink: Boolean = item.isParentLink
   def isDirectory: Boolean  = item.isDirectory
+
+  /** Identity of the row for cursor and marks: the name, or the real location of a foreign entry. */
+  def key: String = FileRow.keyOf(item)
 
   def withMarked(nextMarked: Boolean): FileRow =
     if marked == nextMarked then this
@@ -68,8 +79,39 @@ final class FileRow(
         iconKey = iconKey,
         marked = nextMarked,
         cut = cut,
-        hidden = hidden
+        hidden = hidden,
+        placeText = placeText,
+        gitText = gitText
       )
+
+  def withGit(text: String): FileRow =
+    if gitText == text then this
+    else
+      new FileRow(item, displayName, kindText, sizeText, dateText, attributesText, iconKey, marked, cut, hidden, placeText, text)
+
+object FileRow:
+  /** Names are unique within a folder; entries of virtual lists (search results) may share a name
+    * and are told apart by their real location.
+    */
+  def keyOf(entry: Entry): String = entry.origin.fold(entry.name)(_.toUri)
+
+  def keyOf(item: Item): String = keyOf(item.entry)
+
+  /** Going up to `to` from `from` (a folder below it, also inside an archive below it): the name
+    * of the entry in `to` that leads back down, so the cursor lands where the user came from.
+    */
+  def childToward(to: Location, from: Location): Option[String] =
+    // Leave archives until `from` is on the same root as `to`; the container is then the way back.
+    val onRoot = Iterator.iterate(Option(from))(_.flatMap { location =>
+      location.root match
+        case RootRef.Archive(container) if location.root != to.root => Some(container)
+        case _                                                      => None
+    }).takeWhile(_.isDefined).flatten.find(_.root == to.root)
+    onRoot.flatMap { location =>
+      val below = location.path.segments
+      val above = to.path.segments
+      Option.when(below.length > above.length && location.path.startsWith(to.path))(below(above.length))
+    }
 
 object RowFormatting:
   private val sizeUnits = Vector("B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB")
@@ -80,8 +122,7 @@ object RowFormatting:
       marked: Boolean,
       cut: Boolean = false
   ): FileRow =
-    val isDe   = localeCode.equalsIgnoreCase("de")
-    val jLoc   = if isDe then Locale.GERMAN else Locale.ENGLISH
+    val jLoc   = javaLocale(localeCode)
     val entry  = item.entry
     val parent = item.isParentLink
 
@@ -91,26 +132,16 @@ object RowFormatting:
       else if item.isDirectory then IconKey.Folder
       else IconKey.File
 
+    // Folders and files without an extension have no type of their own: the UI names them in its language.
     val kindStr =
-      if parent then (if isDe then "Elternordner" else "Parent")
-      else if item.isDirectory then (if isDe then "Ordner" else "Folder")
-      else if entry.extension.isEmpty then (if isDe then "Datei" else "File")
+      if parent || item.isDirectory then ""
       else entry.extension.toUpperCase(Locale.ROOT)
 
     val sizeStr =
       if parent || item.isDirectory then "–"
       else entry.size.fold("–")(bytes => formatBytes(bytes, jLoc))
 
-    val dateStr =
-      if parent then "–"
-      else
-        entry.modified.fold("–") { inst =>
-          DateTimeFormatter
-            .ofLocalizedDateTime(FormatStyle.SHORT)
-            .withLocale(jLoc)
-            .withZone(ZoneId.systemDefault())
-            .format(inst)
-        }
+    val dateStr = if parent then "–" else formatDate(entry.modified, localeCode)
 
     val flagsStr =
       if parent then "↑"
@@ -126,8 +157,22 @@ object RowFormatting:
       iconKey = icon,
       marked = marked,
       cut = cut,
-      hidden = !parent && entry.attributes.hidden
+      hidden = !parent && entry.attributes.hidden,
+      placeText = entry.origin.flatMap(_.parent).fold("")(_.displayString)
     )
+
+  /** Java locale for dates and numbers under the language setting ("de", "zh-CN", "system"). */
+  def javaLocale(localeCode: String): Locale = GeneralSettings.formatLocale(localeCode)
+
+  /** Short date and time in the language of the settings; `–` when unknown. */
+  def formatDate(instant: Option[Instant], localeCode: String): String =
+    instant.fold("–") { inst =>
+      DateTimeFormatter
+        .ofLocalizedDateTime(FormatStyle.SHORT)
+        .withLocale(javaLocale(localeCode))
+        .withZone(ZoneId.systemDefault())
+        .format(inst)
+    }
 
   def formatBytes(bytes: Long, locale: Locale): String =
     val safe = math.max(0L, bytes)
@@ -145,19 +190,25 @@ final class FileListModel(
     vfs: Vfs,
     tasks: Tasks,
     changeBus: VfsChangeBus,
-    watcher: Option[DirectoryWatcher] = None
+    watcher: Option[DirectoryWatcher] = None,
+    git: Option[GitStatusService] = None
 ) extends View,
       HasLocation,
       HasSelection,
       InlineRename,
       Navigable,
+      HasHistory,
       Markable,
       Sortable,
       QuickSearchable,
       Refreshable,
-      TransferTarget:
+      TransferTarget,
+      HasDisplayMode,
+      ListsItems:
 
   private val rowsOf      = ListProperty.from[FileRow](Nil, Equality.reference)
+
+  override def items: Seq[Item] = rowsOf.snapshot.map(_.item)
   private val markedOf    = ListProperty[Item]()
   private val busyProp    = Property[Boolean](false)
   private val titleProp   = Property[String](state.location.get.name)
@@ -166,10 +217,22 @@ final class FileListModel(
   val renameLocation: ReadOnlyProperty[Option[Location]] = computed { pendingRename().map(_.location) }
 
   private var rawEntries: Vector[Entry]      = Vector.empty
+  // A virtual root's own name (a search's label), shown as title instead of the location's name.
+  private var listedTitle: Option[String]    = None
   private val markedNames                    = mutable.LinkedHashSet.empty[String]
   private var activeLoad: Option[CancelToken] = None
   private var activeSort: Option[CancelToken] = None
+  // Back and forward (§ history): the folders before and after this one, with the entry that had the cursor.
+  private val backStack    = mutable.ArrayBuffer.empty[(Location, Option[String])]
+  private val forwardStack = mutable.ArrayBuffer.empty[(Location, Option[String])]
+  private var pendingMove  = FileListModel.HistoryMove.New
+  private val canBackProp    = Property(false)
+  private val canForwardProp = Property(false)
   private var watched: Option[(Location, CancelToken)] = None
+  // The Git marks of the folder shown, by name; none outside a repository.
+  private var gitMarks: Option[(Location, Map[String, GitMark])] = None
+  private var activeGit: Option[CancelToken] = None
+  private val inRepositoryProp = Property(false)
   private var changedWhileLoading = false
   private var quickBuffer: String            = ""
   private var lastQuickNanos: Long           = 0L
@@ -205,6 +268,9 @@ final class FileListModel(
   val rows: ReadOnlyListProperty[FileRow]           = rowsOf
   override val marked: ReadOnlyListProperty[Item]   = markedOf
 
+  /** Whether the folder shown lies in a Git repository: the Git column shows then. */
+  val inRepository: ReadOnlyProperty[Boolean] = inRepositoryProp
+
   override val sort: ReadOnlyProperty[SortSpec] =
     computed {
       val ff = stateStore.state.settings().panels().foldersFirst()
@@ -227,8 +293,8 @@ final class FileListModel(
       val markCount   = markedItems.size
       val markedBytes = markedItems.iterator.filterNot(_.isDirectory).flatMap(_.entry.size).sum
       if markedBytes > 0 then
-        val isDe = stateStore.state.settings().general().locale().equalsIgnoreCase("de")
-        val size = RowFormatting.formatBytes(markedBytes, if isDe then Locale.GERMAN else Locale.ENGLISH)
+        val locale = RowFormatting.javaLocale(stateStore.state.settings().general().locale())
+        val size = RowFormatting.formatBytes(markedBytes, locale)
         Message.of("panel.entryCountSize", "count" -> entryCount, "marked" -> markCount, "size" -> size)
       else Message.of("panel.entryCount", "count" -> entryCount, "marked" -> markCount)
     }
@@ -239,8 +305,19 @@ final class FileListModel(
 
   override def targetLocation: Location = state.location.get
 
+  override val display: ReadOnlyProperty[String] = state.display
+
+  /** The real file of a row when it is local (thumbnails, system icons). */
+  def localFile(item: Item): Option[java.nio.file.Path] = vfs.localPath(item.location)
+
+  override def showAs(mode: String): Unit =
+    if state.display.get != mode then
+      state.display.set(mode)
+      stateStore.scheduleSave()
+
   override def beginRename(item: Item, commit: String => Unit): Unit =
-    if !closed && !item.isParentLink && item.location.parent.contains(location.get) then
+    val listed = item.location.parent.contains(location.get) || item.entry.origin.isDefined
+    if !closed && !item.isParentLink && listed then
       pendingRename.set(Some(PendingRename(item.location, commit)))
 
   def finishRename(location: Location, name: Option[String]): Unit =
@@ -252,7 +329,7 @@ final class FileListModel(
   private val cursorSyncSub: Subscription = cursorIndex.onChange { (_, idx) =>
     if idx >= 0 && idx < rowsOf.size then
       val row = rowsOf(idx)
-      val persisted = if row.isParentLink then None else Some(row.name)
+      val persisted = if row.isParentLink then None else Some(row.key)
       if state.cursor.get != persisted then
         state.cursor.set(persisted)
         stateStore.scheduleSave()
@@ -264,7 +341,7 @@ final class FileListModel(
 
   private val localeSub: Subscription =
     stateStore.state.settings.get.general.get.locale.onChange { (_, _) =>
-      if !closed then recomputeRowsAsync(preserveFocus = cursor.get.filterNot(_.isParentLink).map(_.name))
+      if !closed then recomputeRowsAsync(preserveFocus = cursor.get.filterNot(_.isParentLink).map(FileRow.keyOf))
     }
 
   private val changeBusSub: AutoCloseable = changeBus.subscribe { evt =>
@@ -306,8 +383,13 @@ final class FileListModel(
     val sortSpec     = savedSort.toSpec(settings.panels.get.foldersFirst.get)
     val localeCode   = settings.general.get.locale.get
     val filterQuery  = if changingDir then "" else filter.get
-    val wantedCursor = focus.orElse(if !changingDir then state.cursor.get else None)
+    val wantedCursor = focus.orElse(
+      if !changingDir then state.cursor.get else FileRow.childToward(to, prevLocation)
+    )
     val marksAtStart = if changingDir then Set.empty[String] else markedNames.toSet
+    val move = pendingMove
+    pendingMove = FileListModel.HistoryMove.New
+    val leaving = (prevLocation, state.cursor.get)
     var published = false
     var partialCursor = Option.empty[String]
     changedWhileLoading = false
@@ -320,13 +402,15 @@ final class FileListModel(
       if changingDir && filter.get.nonEmpty then filter.set("")
     }
 
-    def publish(entries: Vector[Entry], rows: Vector[FileRow], done: Boolean): Unit =
+    def publish(entries: Vector[Entry], rows: Vector[FileRow], title: Option[String], done: Boolean): Unit =
       val retainCursor = if published && state.cursor.get != partialCursor then state.cursor.get else wantedCursor
+      if !published && changingDir then record(move, leaving, to)
       if !published && changingDir then markedNames.clear()
       if done && markedNames.nonEmpty then
-        val available = entries.iterator.map(_.name).toSet
+        val available = entries.iterator.map(FileRow.keyOf).toSet
         markedNames.filterInPlace(available)
       rawEntries = entries
+      listedTitle = title
       Property.batch {
         if !published && changingDir then state.sort.set(savedSort)
         applyPublishedRows(to, reconcileMarks(rows, marksAtStart), retainCursor, done)
@@ -334,13 +418,15 @@ final class FileListModel(
       if !published then partialCursor = state.cursor.get
       published = true
 
-    type Listing = (Vector[Entry], Vector[FileRow])
+    type Listing = (Vector[Entry], Vector[FileRow], Option[String])
     val task = tasks.runReporting[Listing, Listing] { (cancel, emit) =>
       given Cancel = cancel
       val entries = Vector.newBuilder[Entry]
       var first = true
+      // Virtual roots name themselves: a search result list is titled after its search.
+      val title = Option.when(to.path.isEmpty && to.root.isInstanceOf[RootRef.Virtual])(vfs.stat(to).name)
       def format(snapshot: Vector[Entry]): Listing =
-        snapshot -> buildRowsSnapshot(to, snapshot, showHidden, filterQuery, sortSpec, localeCode, marksAtStart)
+        (snapshot, buildRowsSnapshot(to, snapshot, showHidden, filterQuery, sortSpec, localeCode, marksAtStart), title)
 
       vfs.listBatches(to) { batch =>
         cancel.check()
@@ -352,12 +438,13 @@ final class FileListModel(
       cancel.check()
       format(entries.result())
     }(
-      { case (entries, rows) => publish(entries, rows, done = false) },
+      { case (entries, rows, title) => publish(entries, rows, title, done = false) },
       {
-        case Right((entries, rows)) =>
+        case Right((entries, rows, title)) =>
           activeLoad = None
-          publish(entries, rows, done = true)
+          publish(entries, rows, title, done = true)
           watchDirectory(to)
+          refreshGit(to)
           if sort.get != sortSpec || filter.get != filterQuery || settings.general.get.locale.get != localeCode ||
               settings.panels.get.showHidden.get != showHidden
           then recomputeRowsAsync(state.cursor.get)
@@ -376,31 +463,67 @@ final class FileListModel(
 
   private def applyPublishedRows(
       dir: Location,
-      builtRows: Vector[FileRow],
+      unmarked: Vector[FileRow],
       wantedCursor: Option[String],
       doneLoading: Boolean
   ): Unit =
+    val builtRows = withGitMarks(dir, unmarked)
+    // When the focused entry vanished from the same folder (deleted, moved away), the cursor
+    // stays at its place and so lands on the neighbour instead of jumping to the top.
+    val keptPlace =
+      if dir == state.location.get && cursorIndex.get >= 0 then math.min(cursorIndex.get, builtRows.length - 1) else 0
     val focusIdx = wantedCursor
-      .map(name => builtRows.indexWhere(r => !r.isParentLink && r.name == name))
+      .map(key => builtRows.indexWhere(r => !r.isParentLink && r.key == key))
       .filter(_ >= 0)
-      .getOrElse(if builtRows.nonEmpty then 0 else -1)
+      .getOrElse(if builtRows.nonEmpty then keptPlace else -1)
 
     val newMarkedItems = builtRows.iterator.filter(_.marked).map(_.item).toVector
     val persistedCursor =
       if focusIdx >= 0 && focusIdx < builtRows.length && !builtRows(focusIdx).isParentLink then
-        Some(builtRows(focusIdx).name)
+        Some(builtRows(focusIdx).key)
       else None
 
     Property.batch {
       if doneLoading then busyProp.set(false)
       state.location.set(dir)
-      titleProp.set(dir.name)
+      titleProp.set(listedTitle.getOrElse(dir.name))
       if doneLoading then addressInput.set(dir.displayString)
       rowsOf.setAll(builtRows)
       markedOf.setAll(newMarkedItems)
       cursorIndex.set(focusIdx)
       state.cursor.set(persistedCursor)
     }
+
+  /** The rows with the Git marks known for `dir`; other folders' marks do not apply. */
+  private def withGitMarks(dir: Location, rows: Vector[FileRow]): Vector[FileRow] =
+    gitMarks match
+      case Some((folder, marks)) if folder == dir =>
+        rows.map(row => if row.isParentLink then row else row.withGit(marks.get(row.name).fold("")(_.letter)))
+      case _ => rows
+
+  /** Asks Git about the entries of `dir` once it is listed; outside a repository the Git column hides. */
+  private def refreshGit(dir: Location): Unit =
+    activeGit.foreach(_.cancel())
+    activeGit = None
+    (git, vfs.localPath(dir)) match
+      case (Some(service), Some(folder)) =>
+        val task = tasks.run(cancel => service.statusOf(folder)(using cancel)) { result =>
+          if !closed && state.location.get == dir then
+            val marks = result.toOption.flatten
+            gitMarks = marks.map(dir -> _)
+            val current = rowsOf.snapshot
+            val updated = current.map { row =>
+              if row.isParentLink then row else row.withGit(marks.flatMap(_.get(row.name)).fold("")(_.letter))
+            }
+            Property.batch {
+              inRepositoryProp.set(marks.isDefined)
+              if !updated.corresponds(current)(_ eq _) then rowsOf.setAll(updated)
+            }
+        }
+        activeGit = Some(task)
+      case _ =>
+        gitMarks = None
+        inRepositoryProp.set(false)
 
   def commitAddressInput(): Unit =
     Location.resolveUserInput(addressInput.get, Some(state.location.get)) match
@@ -409,17 +532,56 @@ final class FileListModel(
 
   override def refresh(): Unit =
     if !closed then
-      val currentFocus = cursor.get.filterNot(_.isParentLink).map(_.name).orElse(state.cursor.get)
+      val currentFocus = cursor.get.filterNot(_.isParentLink).map(FileRow.keyOf).orElse(state.cursor.get)
       navigate(state.location.get, currentFocus)
+
+  override val canGoBack: ReadOnlyProperty[Boolean]    = canBackProp
+  override val canGoForward: ReadOnlyProperty[Boolean] = canForwardProp
+
+  /** Back to the folder shown before, with the cursor where it was. */
+  override def goBack(): Unit =
+    backStack.lastOption.foreach { (location, focus) =>
+      pendingMove = FileListModel.HistoryMove.Back
+      navigate(location, focus)
+    }
+
+  override def goForward(): Unit =
+    forwardStack.lastOption.foreach { (location, focus) =>
+      pendingMove = FileListModel.HistoryMove.Forward
+      navigate(location, focus)
+    }
+
+  /** Once a navigation shows its folder: where it came from goes on the stack it did not take. */
+  private def record(move: FileListModel.HistoryMove, leaving: (Location, Option[String]), to: Location): Unit =
+    import FileListModel.HistoryMove
+    def push(stack: mutable.ArrayBuffer[(Location, Option[String])]): Unit =
+      if !stack.lastOption.exists(_._1 == leaving._1) then stack += leaving
+      if stack.size > FileListModel.HistoryLimit then stack.remove(0)
+    move match
+      case HistoryMove.Back if backStack.lastOption.exists(_._1 == to) =>
+        backStack.remove(backStack.size - 1)
+        push(forwardStack)
+      case HistoryMove.Forward if forwardStack.lastOption.exists(_._1 == to) =>
+        forwardStack.remove(forwardStack.size - 1)
+        push(backStack)
+      case _ =>
+        push(backStack)
+        forwardStack.clear()
+    Property.batch {
+      canBackProp.set(backStack.nonEmpty)
+      canForwardProp.set(forwardStack.nonEmpty)
+    }
 
   override def sortBy(spec: SortSpec): Unit =
     if !closed then
       val newSortState = SortState.fromSpec(spec)
       val locUri       = state.location.get.toUri
-      val focusName    = cursor.get.filterNot(_.isParentLink).map(_.name)
+      val focusName    = cursor.get.filterNot(_.isParentLink).map(FileRow.keyOf)
+      // Virtual roots such as search results last one session; their ids repeat in the next.
+      val remembered = !state.location.get.root.isInstanceOf[RootRef.Virtual]
       Property.batch {
         state.sort.set(newSortState)
-        stateStore.state.folderSorts.put(locUri, newSortState)
+        if remembered then stateStore.state.folderSorts.put(locUri, newSortState)
       }
       stateStore.scheduleSave()
       recomputeRowsAsync(preserveFocus = focusName)
@@ -449,7 +611,7 @@ final class FileListModel(
 
   private def reconcileMarks(rows: Vector[FileRow], original: Set[String]): Vector[FileRow] =
     if markedNames.toSet == original then rows
-    else rows.map(row => row.withMarked(!row.isParentLink && markedNames.contains(row.name)))
+    else rows.map(row => row.withMarked(!row.isParentLink && markedNames.contains(row.key)))
 
   override def toggleMark(advance: Boolean): Unit =
     val idx  = cursorIndex.get
@@ -457,9 +619,9 @@ final class FileListModel(
     if idx >= 0 && idx < size then
       val currentRow = rowsOf(idx)
       if !currentRow.isParentLink then
-        val nextMarked = !markedNames.contains(currentRow.name)
-        if nextMarked then markedNames += currentRow.name
-        else markedNames -= currentRow.name
+        val nextMarked = !markedNames.contains(currentRow.key)
+        if nextMarked then markedNames += currentRow.key
+        else markedNames -= currentRow.key
 
         val updatedRow = currentRow.withMarked(nextMarked)
         Property.batch {
@@ -475,9 +637,9 @@ final class FileListModel(
     val updated = current.map { row =>
       if row.isParentLink then row
       else
-        val nowMarked = !markedNames.contains(row.name)
-        if nowMarked then markedNames += row.name
-        else markedNames -= row.name
+        val nowMarked = !markedNames.contains(row.key)
+        if nowMarked then markedNames += row.key
+        else markedNames -= row.key
         row.withMarked(nowMarked)
     }
     Property.batch {
@@ -490,13 +652,29 @@ final class FileListModel(
     val updated = current.map { row =>
       if row.isParentLink then row
       else
-        markedNames += row.name
+        markedNames += row.key
         row.withMarked(true)
     }
     Property.batch {
       rowsOf.setAll(updated)
       syncMarkedItemsFromRows()
     }
+
+  override def markWhere(matches: Item => Boolean, mark: Boolean): Int =
+    var count = 0
+    val updated = rowsOf.snapshot.map { row =>
+      if row.isParentLink || !matches(row.item) then row
+      else
+        count += 1
+        if mark then markedNames += row.key else markedNames -= row.key
+        row.withMarked(mark)
+    }
+    if count > 0 then
+      Property.batch {
+        rowsOf.setAll(updated)
+        syncMarkedItemsFromRows()
+      }
+    count
 
   override def clearMarks(): Unit =
     if markedNames.nonEmpty then
@@ -547,7 +725,7 @@ final class FileListModel(
         showHidden || !entry.attributes.hidden
       }
       .filter(e => normalizedFilter.isEmpty || e.name.toLowerCase(Locale.ROOT).contains(normalizedFilter))
-      .map(e => Item(dir / e.name, e, isParentLink = false))
+      .map(e => Item(e.origin.getOrElse(dir / e.name), e, isParentLink = false))
       .toVector
 
     val ordering = EntrySorting.ordering(sortSpec)
@@ -557,7 +735,7 @@ final class FileListModel(
     )
     sorted.map { item =>
       cancel.check()
-      RowFormatting.formatRow(item, localeCode, marked = !item.isParentLink && marks.contains(item.name))
+      RowFormatting.formatRow(item, localeCode, marked = !item.isParentLink && marks.contains(FileRow.keyOf(item)))
     }
 
   override def close(): Unit =
@@ -567,11 +745,20 @@ final class FileListModel(
       activeLoad.foreach(_.cancel())
       activeSort.foreach(_.cancel())
       watched.foreach(_._2.cancel())
+      activeGit.foreach(_.cancel())
       cursorSyncSub.close()
       filterSub.close()
       localeSub.close()
       changeBusSub.close()
       columnSubscriptions.foreach(_.close())
+
+object FileListModel:
+  /** How a navigation moves through the history: a new folder, or back or forward along it. */
+  enum HistoryMove:
+    case New, Back, Forward
+
+  /** Folders a list remembers in each direction. */
+  final val HistoryLimit = 50
 
 @ApplicationScoped
 class FileListViewKind(
@@ -579,7 +766,8 @@ class FileListViewKind(
     vfs: Vfs,
     tasks: Tasks,
     changeBus: VfsChangeBus,
-    watcher: DirectoryWatcher
+    watcher: DirectoryWatcher,
+    git: GitStatusService
 ) extends ViewKind:
 
   override val id: ViewKindId                    = ViewKindId.List
@@ -598,5 +786,6 @@ class FileListViewKind(
       vfs = vfs,
       tasks = tasks,
       changeBus = changeBus,
-      watcher = Some(watcher)
+      watcher = Some(watcher),
+      git = Some(git)
     )
