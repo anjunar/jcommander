@@ -1,0 +1,120 @@
+# The installers of Windows and Linux (ARCHITECTURE.md §13): native image, its smoke test, then MSI and DEB/RPM.
+# Started by hand or by a version tag (v1.2.3), which also publishes them as a GitHub release.
+# The macOS DMG is built on a Mac with `sbt --server installer`.
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    # Until this file is on the default branch, GitHub offers no manual start: a change to it starts the build.
+    branches: ["claude/project-thread-6tvkni"]
+    paths: [".github/workflows/installers.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (MSI)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      WIX_VERSION: "7.0.1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: graalvm
+
+      - uses: sbt/setup-sbt@v1
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/AppData/Local/Coursier/Cache
+            ~/.sbt/boot
+          key: windows-${{ hashFiles('build.sbt', 'project/*.sbt', 'project/build.properties') }}
+          restore-keys: windows-
+
+      # The runner has WiX 3 only. WiX 7 builds nothing before its license (OSMF EULA) is accepted.
+      - name: Install WiX 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          wix eula accept wix7
+          wix extension add --global "WixToolset.UI.wixext/$env:WIX_VERSION"
+          wix --version
+
+      - name: Package version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: echo "SBT_OPTS=-Djcommander.packageVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Native image, smoke test and MSI
+        shell: pwsh
+        run: sbt --server installer
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jcommander-windows-x64
+          path: target/installer/*.msi
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 (DEB, RPM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
+      - name: Build image
+        run: docker build -t jcommander-linux-build packaging/linux
+
+      - name: Package version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "SBT_OPTS=-Djcommander.packageVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Native image, smoke test, DEB and RPM
+        run: |
+          mkdir -p target/linux
+          docker run --rm -e SBT_OPTS -v "$PWD:/src:ro" -v "$PWD/target/linux:/out" jcommander-linux-build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jcommander-linux-x64
+          path: |
+            target/linux/installer/**/*.deb
+            target/linux/installer/**/*.rpm
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find installers -type f \( -name '*.msi' -o -name '*.deb' -o -name '*.rpm' \) -print0 |
+            xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
