@@ -23,7 +23,8 @@ import ember.editor.core.TextNode
 object SmokeTest:
   def run(folder: Path): Int =
     try
-      val directory = Files.createDirectories(folder.toAbsolutePath.normalize())
+      // The real path: the temporary folder of macOS lies behind a link (/var), and operations refuse linked folders.
+      val directory = Files.createDirectories(folder.toAbsolutePath.normalize()).toRealPath()
       StartupConfig.install(StartupConfig(configFileOverride = Some(directory.resolve("smoke-config.json"))))
       Using.resource(SeContainerInitializer().initialize()) { container =>
         given Cancel = Cancel.Uncancelled
@@ -44,10 +45,13 @@ object SmokeTest:
         check(icon.isDefined || Os.current != Os.Windows, "no system icon for a text file")
 
         val events = Vector.newBuilder[OperationEvent]
+        val questions = Vector.newBuilder[OperationQuestion]
         val control = new OperationControl:
           override def isCancelled: Boolean = false
           override def checkpoint(): Unit = ()
-          override def decide(question: OperationQuestion): OperationDecision = OperationDecision(OperationAction.Skip)
+          override def decide(question: OperationQuestion): OperationDecision =
+            questions += question
+            OperationDecision(OperationAction.Skip)
         val engine = container.select[LocalOperationEngine].get
         engine.run(
           OperationRequest.Transfer(Vector(Location.fromLocalPath(source)), Location.fromLocalPath(target), move = false),
@@ -55,7 +59,8 @@ object SmokeTest:
           control
         )
         val copy = target.resolve("smoke-source.txt")
-        check(Files.isRegularFile(copy) && Files.readString(copy) == "JCommander smoke test", "the copy is missing or differs")
+        check(Files.isRegularFile(copy) && Files.readString(copy) == "JCommander smoke test",
+          s"the copy is missing or differs: ${questions.result().mkString(", ")}")
         // Windows has a native copy engine; a build that silently fell back to NIO fails here.
         val native = engine.accelerated
         check(native || Os.current != Os.Windows, "the native library did not load: the copy ran through NIO")

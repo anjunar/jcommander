@@ -109,17 +109,11 @@ jobs:
   macos:
     name: macOS Apple Silicon (DMG)
     if: github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'macos'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-26, heap: 8g }
-          - { runner: macos-15, heap: 7g }
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
     timeout-minutes: 240
     env:
       # The runner has 7 GB of memory, but native-image runs out of it with a heap of 6 GB: macOS has to swap the rest.
-      NATIVE_IMAGE_OPTIONS: "-J-Xmx${{ matrix.heap }} --parallelism=3"
+      NATIVE_IMAGE_OPTIONS: "-J-Xmx8g --parallelism=3"
     steps:
       - uses: actions/checkout@v7
 
@@ -142,6 +136,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: echo "SBT_OPTS=-Djcommander.packageVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
+      # Minutes instead of most of an hour when something is wrong on macOS.
+      - name: Tests and smoke test on the JVM
+        run: |
+          sbt --server "platformMacos/test" "app/runMain com.anjunar.jcommander.app.Main --smoke-test $RUNNER_TEMP/smoke"
+
       - name: Native image, smoke test and DMG
         run: |
           sysctl hw.memsize hw.ncpu
@@ -156,7 +155,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: jcommander-macos-arm64-${{ matrix.runner }}
+          name: jcommander-macos-arm64
           path: target/installer/*.dmg
           if-no-files-found: error
 
