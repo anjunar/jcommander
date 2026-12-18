@@ -19,6 +19,7 @@ object Turkish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Turkish extends Translation:
     i18n"Hashing $done of $total files …" -> "Hesaplanıyor: {done} / {total} dosya …",
     i18n"Stopped" -> "Durduruldu",
     i18n"Saved as $name" -> "{name} olarak kaydedildi",
+    i18n"Not everything can be saved" -> "Her şey kaydedilemiyor",
+    i18n"Saving $name as a Word file would lose this:" -> "{name} Word dosyası olarak kaydedilirse şunlar kaybolur:",
+    i18n"Content: $what" -> "İçerik: {what}",
+    i18n"Formatting: $what" -> "Biçimlendirme: {what}",
+    i18n"Part of the file: $what" -> "Dosyanın bölümü: {what}",
+    i18n"Reference without a target: $what" -> "Hedefi olmayan başvuru: {what}",
+    i18n"Author in documents" -> "Belgelerdeki yazar",
+    i18n"Edit source" -> "Kaynağı düzenle",
+    i18n"Save anyway" -> "Yine de kaydet",
+    i18n"Save as a copy" -> "Kopya olarak kaydet",
+    i18n"File name of the copy" -> "Kopyanın dosya adı",
+    i18n"Replace file" -> "Dosyayı değiştir",
+    i18n"$name already exists. Replace it?" -> "{name} zaten var. Değiştirilsin mi?",
     i18n"The file lists no checksums" -> "Dosyada sağlama toplamı yok",
     i18n"All $count files are intact" -> "{count} dosyanın tümü sağlam",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} sağlam, {bad} bozuk, {missing} eksik",

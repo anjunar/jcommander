@@ -19,6 +19,7 @@ object Dutch extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Dutch extends Translation:
     i18n"Hashing $done of $total files …" -> "Hash berekenen: {done} van {total|# bestand|# bestanden} …",
     i18n"Stopped" -> "Gestopt",
     i18n"Saved as $name" -> "Opgeslagen als {name}",
+    i18n"Not everything can be saved" -> "Niet alles kan worden opgeslagen",
+    i18n"Saving $name as a Word file would lose this:" -> "Bij het opslaan van {name} als Word-bestand gaat dit verloren:",
+    i18n"Content: $what" -> "Inhoud: {what}",
+    i18n"Formatting: $what" -> "Opmaak: {what}",
+    i18n"Part of the file: $what" -> "Deel van het bestand: {what}",
+    i18n"Reference without a target: $what" -> "Verwijzing zonder doel: {what}",
+    i18n"Author in documents" -> "Auteur in documenten",
+    i18n"Edit source" -> "Bron bewerken",
+    i18n"Save anyway" -> "Toch opslaan",
+    i18n"Save as a copy" -> "Opslaan als kopie",
+    i18n"File name of the copy" -> "Bestandsnaam van de kopie",
+    i18n"Replace file" -> "Bestand vervangen",
+    i18n"$name already exists. Replace it?" -> "{name} bestaat al. Vervangen?",
     i18n"The file lists no checksums" -> "Het bestand bevat geen controlesommen",
     i18n"All $count files are intact" -> "{count|Het bestand is|Alle # bestanden zijn} intact",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} intact, {bad} beschadigd, {missing} ontbreken",

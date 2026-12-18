@@ -19,6 +19,7 @@ object Italian extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Italian extends Translation:
     i18n"Hashing $done of $total files …" -> "Calcolo di {done} su {total|# file|# file}…",
     i18n"Stopped" -> "Interrotto",
     i18n"Saved as $name" -> "Salvato come {name}",
+    i18n"Not everything can be saved" -> "Non è possibile salvare tutto",
+    i18n"Saving $name as a Word file would lose this:" -> "Salvando {name} come file Word andrebbe perso quanto segue:",
+    i18n"Content: $what" -> "Contenuto: {what}",
+    i18n"Formatting: $what" -> "Formattazione: {what}",
+    i18n"Part of the file: $what" -> "Parte del file: {what}",
+    i18n"Reference without a target: $what" -> "Riferimento senza destinazione: {what}",
+    i18n"Author in documents" -> "Autore nei documenti",
+    i18n"Edit source" -> "Modifica sorgente",
+    i18n"Save anyway" -> "Salva comunque",
+    i18n"Save as a copy" -> "Salva come copia",
+    i18n"File name of the copy" -> "Nome file della copia",
+    i18n"Replace file" -> "Sostituisci file",
+    i18n"$name already exists. Replace it?" -> "{name} esiste già. Sostituirlo?",
     i18n"The file lists no checksums" -> "Il file non contiene checksum",
     i18n"All $count files are intact" -> "{count|Il file è integro|Tutti i # file sono integri}",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} integri, {bad} danneggiati, {missing} mancanti",

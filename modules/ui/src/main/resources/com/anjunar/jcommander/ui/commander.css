@@ -554,13 +554,19 @@
 .files .table-cell.location-column { -fx-font-family: "Monospaced"; -fx-font-size: 11px; -fx-text-overrun: leading-ellipsis; }
 
 /* --- viewer and editor (§10) ------------------------------------------------------------------- */
-.viewer-window, .editor-window { -fx-background-color: -jc-canvas; }
+.viewer-window, .editor-window, .document-window, .markdown-window { -fx-background-color: -jc-canvas; }
 .window-title { -fx-font-weight: bold; -fx-text-fill: -jc-text; -fx-padding: 0 0 0 4; }
 .modified-marker { -fx-text-fill: -jc-brass; -fx-font-size: 14px; }
 .viewer-frame { -fx-padding: 0 12 8 12; -fx-spacing: 6; }
 .editor-window > .viewer-toolbar, .editor-window > .viewer-status { -fx-padding: 6 12; }
 .editor-window > .find-bar { -fx-padding: 0 12 6 12; }
-.editor-window > .viewer-status { -fx-padding: 4 12 6 12; }
+.editor-window > .viewer-status, .document-window > .viewer-status, .markdown-window > .viewer-status { -fx-padding: 4 12 6 12; }
+/* Only the layout of Ember's editors is set here; their colours come from Ember. */
+.markdown-host { -fx-padding: 0 12; }
+.document-window .ember-fx-document-editor, .viewer-document .ember-fx-document-editor { -fx-spacing: 0; }
+.document-window .ember-fx-document-status, .viewer-document .ember-fx-document-status { -fx-padding: 2 12 1 12; -fx-spacing: 16; }
+.document-window .ember-fx-editor-status, .viewer-document .ember-fx-editor-status { -fx-padding: 3 12; }
+.viewer-document .ember-toolbar { visibility: collapse; -fx-padding: 0; -fx-min-height: 0; -fx-pref-height: 0; -fx-max-height: 0; }
 .viewer-toolbar { -fx-padding: 6 0; }
 .viewer-toolbar .button, .viewer-toolbar .toggle-button { -fx-padding: 3 10; -fx-font-size: 12px; }
 .viewer-toolbar .check-box { -fx-font-size: 12px; }

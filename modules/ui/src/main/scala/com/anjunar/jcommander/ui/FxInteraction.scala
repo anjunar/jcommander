@@ -183,6 +183,21 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
   override def confirm(title: Message, prompt: Message): Boolean =
     alert(Alert.AlertType.CONFIRMATION, title, prompt)
 
+  override def choose(title: Message, prompt: Message, details: Seq[Message], answers: Seq[Message]): Option[Int] =
+    given I18nRuntime = language
+    val dialog  = new Dialog[Integer]
+    val pane    = dialog.getDialogPane
+    val buttons = answers.map(answer => button(Texts.of(answer), ButtonBar.ButtonData.OTHER))
+    val list    = details.map(detail => wrapping("• " + Texts.of(detail).resolveNow, "dialog-text"))
+    pane.setContent(column(6, (wrapping(Texts.of(prompt).resolveNow, "dialog-text") +: list)*))
+    pane.setPrefWidth(480)
+    pane.getButtonTypes.setAll((buttons :+ button(i18n"Cancel", ButtonBar.ButtonData.CANCEL_CLOSE))*)
+    dialog.setResultConverter(result => buttons.indexOf(result) match
+      case -1    => null
+      case index => Integer.valueOf(index)
+    )
+    prepare(dialog, Texts.of(title).resolveNow).showAndWait().toScala.map(_.intValue)
+
   override def askText(title: Message, prompt: Message, initial: String): Option[String] =
     given I18nRuntime = language
     // The prompt above a field as wide as the dialog, so that long names and paths fit.
@@ -655,6 +670,8 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
     val parseLimit = megabytes(current.parseLimitMb)
     val imageLimit = megabytes(current.imageLimitMb)
     val editorLimit = megabytes(current.editorLimitMb)
+    val author = new TextField(current.author)
+    author.setPromptText(System.getProperty("user.name", ""))
     val mode = store.effectivePlatformMode
     val configPath = styled(new TextField(store.configPath.toString), "mono")
     configPath.setEditable(false)
@@ -667,7 +684,8 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
         i18n"Viewer and editor",
         labelled(i18n"Parse up to (MB)", parseLimit),
         labelled(i18n"Show images up to (MB)", imageLimit),
-        labelled(i18n"Edit files up to (MB)", editorLimit)
+        labelled(i18n"Edit files up to (MB)", editorLimit),
+        labelled(i18n"Author in documents", author)
       ),
       section(
         i18n"Platform",
@@ -694,7 +712,8 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
           Option(icons.getValue).fold(current.iconStyle)(_.value),
           parseLimit.getValue.intValue,
           imageLimit.getValue.intValue,
-          editorLimit.getValue.intValue
+          editorLimit.getValue.intValue,
+          author.getText.trim
         )
       else null
     }

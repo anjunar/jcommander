@@ -166,6 +166,8 @@ final class ViewerSettings:
   val parseLimitMb  = Property[Int](32)
   val imageLimitMb  = Property[Int](64)
   val editorLimitMb = Property[Int](16)
+  /** Who writes comments and tracked changes in documents; empty stands for the name the system knows the user by. */
+  val author        = Property[String]("")
   val wrapLines     = Property[Boolean](false)
 
 @reflect

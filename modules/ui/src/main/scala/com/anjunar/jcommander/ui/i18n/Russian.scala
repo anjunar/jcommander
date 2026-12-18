@@ -19,6 +19,7 @@ object Russian extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Russian extends Translation:
     i18n"Hashing $done of $total files …" -> "Хеширование: {done} из {total|# файла|# файлов|# файлов} …",
     i18n"Stopped" -> "Остановлено",
     i18n"Saved as $name" -> "Сохранено как {name}",
+    i18n"Not everything can be saved" -> "Не всё можно сохранить",
+    i18n"Saving $name as a Word file would lose this:" -> "При сохранении {name} в формате Word будет потеряно:",
+    i18n"Content: $what" -> "Содержимое: {what}",
+    i18n"Formatting: $what" -> "Форматирование: {what}",
+    i18n"Part of the file: $what" -> "Часть файла: {what}",
+    i18n"Reference without a target: $what" -> "Ссылка без цели: {what}",
+    i18n"Author in documents" -> "Автор в документах",
+    i18n"Edit source" -> "Редактировать исходный текст",
+    i18n"Save anyway" -> "Всё равно сохранить",
+    i18n"Save as a copy" -> "Сохранить как копию",
+    i18n"File name of the copy" -> "Имя файла копии",
+    i18n"Replace file" -> "Заменить файл",
+    i18n"$name already exists. Replace it?" -> "{name} уже существует. Заменить?",
     i18n"The file lists no checksums" -> "В файле нет контрольных сумм",
     i18n"All $count files are intact" -> "{count|# файл цел|Все # файла целы|Все # файлов целы}",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} целы, {bad} повреждены, {missing} отсутствуют",

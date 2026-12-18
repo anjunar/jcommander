@@ -19,6 +19,7 @@ object Ukrainian extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Ukrainian extends Translation:
     i18n"Hashing $done of $total files …" -> "Гешування: {done} з {total|# файлу|# файлів|# файлів} …",
     i18n"Stopped" -> "Зупинено",
     i18n"Saved as $name" -> "Збережено як {name}",
+    i18n"Not everything can be saved" -> "Не все можна зберегти",
+    i18n"Saving $name as a Word file would lose this:" -> "Під час збереження {name} у форматі Word буде втрачено:",
+    i18n"Content: $what" -> "Вміст: {what}",
+    i18n"Formatting: $what" -> "Форматування: {what}",
+    i18n"Part of the file: $what" -> "Частина файлу: {what}",
+    i18n"Reference without a target: $what" -> "Посилання без цілі: {what}",
+    i18n"Author in documents" -> "Автор у документах",
+    i18n"Edit source" -> "Редагувати вихідний текст",
+    i18n"Save anyway" -> "Усе одно зберегти",
+    i18n"Save as a copy" -> "Зберегти як копію",
+    i18n"File name of the copy" -> "Ім’я файлу копії",
+    i18n"Replace file" -> "Замінити файл",
+    i18n"$name already exists. Replace it?" -> "{name} вже існує. Замінити?",
     i18n"The file lists no checksums" -> "У файлі немає контрольних сум",
     i18n"All $count files are intact" -> "{count|# файл цілий|Усі # файли цілі|Усі # файлів цілі}",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} цілі, {bad} пошкоджені, {missing} відсутні",

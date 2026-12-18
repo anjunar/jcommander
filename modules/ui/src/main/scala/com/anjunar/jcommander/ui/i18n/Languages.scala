@@ -1,7 +1,7 @@
 package com.anjunar.jcommander.ui.i18n
 
 import com.anjunar.jcommander.state.GeneralSettings
-import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog, PluralRule}
+import com.anjunar.scalaee.ui.i18n.{I18nConfig, I18nLocale, I18nResolver, I18nRuntime, MessageCatalog, PluralRule, RuntimeMessage}
 import java.util.Locale
 
 
@@ -33,6 +33,12 @@ object Languages:
   val supported: Seq[I18nLocale] = all.map(_.locale)
 
   val catalog: MessageCatalog = MessageCatalog.translations(all.map(language => language.locale -> language.entries)*)
+
+  /** JCommander's messages with those a component of the program brings along, by language. Where both have a message,
+    * JCommander's translations stay.
+    */
+  def catalogWith(component: I18nLocale => Seq[(RuntimeMessage, String)]): MessageCatalog =
+    MessageCatalog.translations(supported.map(locale => locale -> component(locale))*) ++ catalog
 
   /** How a language picks the form of a `{count|…|…}` placeholder. Slavic languages have three forms: Russian and
     * Ukrainian `{n|one|few|many}` (1, 21 · 2–4, 22–24 · 0, 5–20, 25 …), Polish `{n|one|few|many}` (1 · 2–4, 22–24 ·
@@ -76,8 +82,6 @@ object Languages:
         if n == 1 then 0 else if n >= 2 && n <= 4 then 1 else 2
       }
 
-  private val config = I18nConfig(new I18nResolver(catalog, pluralRule), supported, English.locale)
-
   /** The language of a `locale` setting: the system's for "system", else the supported language with this code
     * (case ignored, a region of the same language standing in), else English.
     */
@@ -100,7 +104,8 @@ object Languages:
     if matching(system).contains(locale) then system else Locale.forLanguageTag(locale.code)
 
   /** Starts in the language of the setting, by default the system's. */
-  def createRuntime(savedCode: Option[String]): I18nRuntime =
+  def createRuntime(savedCode: Option[String], messages: MessageCatalog = catalog): I18nRuntime =
+    val config = I18nConfig(new I18nResolver(messages, pluralRule), supported, English.locale)
     I18nRuntime.managed(config, localeFor(savedCode.orNull))
 
   /** The supported language for a Java locale: the same tag, else the same language; Chinese only where it is

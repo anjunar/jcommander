@@ -4,6 +4,7 @@ import com.anjunar.scalaee.ui.component.{AbstractComponent, AbstractCustomCompon
 import com.anjunar.scalaee.ui.i18n.{I18nRuntime, i18n}
 import com.anjunar.scalaee.ui.javafx.fx.ownFx
 import java.util.Locale
+import javafx.beans.property.SimpleStringProperty
 import javafx.scene.layout.Priority
 import scala.util.control.NonFatal
 
@@ -11,6 +12,7 @@ import com.anjunar.jcommander.core.{ContentService, ContentSource, Tasks}
 import com.anjunar.jcommander.domain.{Cancel, CancelToken, Location, Message, VfsError, VfsException}
 import com.anjunar.jcommander.state.StateStore
 import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
+import com.anjunar.jcommander.ui.CommanderTheme
 import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
 import com.anjunar.scalaee.ui.javafx.control.button.Segmented.{segment, segmented}
 import com.anjunar.scalaee.ui.javafx.control.input.ProgressIndicator.progressIndicator
@@ -48,7 +50,9 @@ class ViewerEnvironment(
   def language: I18nRuntime = Languages.createRuntime(Some(localeCode))
 
   def context: ViewerContext =
-    ViewerContext(tasks, limits, Languages.javaLocale(Languages.localeFor(localeCode)))
+    val theme = store.state.settings.get.general.get.theme
+    val light = CommanderTheme.lightness(new SimpleStringProperty(theme.get)).getValue
+    ViewerContext(tasks, limits, Languages.javaLocale(Languages.localeFor(localeCode)), theme, light)
 
 /** Shows one content in its best mode and offers the other modes that accept it (§10). Used by the
   * viewer window and, without its own frame, by the quick view.

@@ -40,7 +40,7 @@ import com.anjunar.scalaee.ui.javafx.layout.VBox.vbox
 import com.anjunar.scalaee.ui.javafx.richtext.{CodeEditor, Syntax}
 import com.anjunar.scalaee.ui.javafx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax}
 import com.anjunar.scalaee.cdi.inject.Singleton
-import com.anjunar.scalaee.property.Property
+import com.anjunar.scalaee.property.{Property, ReadOnlyProperty}
 import com.anjunar.scalaee.property.javafx.*
 import com.anjunar.scalaee.reflection.annotation.reflect
 
@@ -50,8 +50,16 @@ final case class ViewerLimits(parseBytes: Long, imageBytes: Long, editorBytes: L
 object ViewerLimits:
   val Default: ViewerLimits = ViewerLimits(32L << 20, 64L << 20, 16L << 20)
 
-/** What a mode needs besides the content: background tasks for searching. */
-final case class ViewerContext(tasks: Tasks, limits: ViewerLimits, locale: Locale)
+/** What a mode needs besides the content: background tasks for searching, the theme setting to follow and
+  * whether it means the light theme now.
+  */
+final case class ViewerContext(
+    tasks: Tasks,
+    limits: ViewerLimits,
+    locale: Locale,
+    theme: ReadOnlyProperty[String],
+    light: Boolean
+)
 
 /** A prepared content in one mode: rendered on the FX thread, built in the background. */
 trait ModeView:

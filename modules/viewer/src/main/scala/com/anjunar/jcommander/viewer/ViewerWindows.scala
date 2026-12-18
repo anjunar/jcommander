@@ -49,7 +49,7 @@ import com.anjunar.scalaee.ui.javafx.stage.WindowHeader.{headerEnd, headerStart,
 import com.anjunar.scalaee.ui.javafx.statement.DynamicComponentRenderer.dynamic
 import com.anjunar.scalaee.ui.javafx.richtext.{CodeEditor, Syntax}
 import com.anjunar.scalaee.ui.javafx.richtext.CodeEditor.{codeEditable, codeEditor, lineNumbers, syntax, wrapLines}
-import com.anjunar.scalaee.cdi.inject.Singleton
+import com.anjunar.scalaee.cdi.inject.{Instance, Singleton}
 import com.anjunar.scalaee.property.{Property, computed}
 import com.anjunar.scalaee.property.javafx.*
 
@@ -57,9 +57,15 @@ import com.anjunar.scalaee.property.javafx.*
   * window (§7.1, §10). An editor is opened once per file; F4 again brings it to the front.
   */
 @Singleton
-class FxViewerLauncher(environment: ViewerEnvironment, windows: CommanderWindows, interaction: Interaction)
-    extends ViewerLauncher:
-  private val editors = mutable.Map.empty[Location, EditorWindow]
+class FxViewerLauncher(
+    environment: ViewerEnvironment,
+    windows: CommanderWindows,
+    interaction: Interaction,
+    editorBeans: Instance[ContentEditor]
+) extends ViewerLauncher:
+  private val editors = mutable.Map.empty[Location, EditorComponent]
+  private val opening = mutable.Set.empty[Location]
+  private lazy val contentEditors: Seq[ContentEditor] = editorBeans.iterator.toVector
 
   override def view(location: Location, siblings: Seq[Location]): Unit =
     windows.owner.foreach { owner =>
@@ -71,19 +77,42 @@ class FxViewerLauncher(environment: ViewerEnvironment, windows: CommanderWindows
   override def edit(location: Location): Unit =
     editors.get(location).filterNot(_.isDisposed) match
       case Some(editor) => editor.bringToFront()
-      case None =>
-        windows.owner.foreach { owner =>
-          val editor = new EditorWindow(environment, interaction, location, () => editors.remove(location))
-          editors.put(location, editor)
-          FxRuntime.openStage(location.name, 1040.0, 760.0, stageStyle = WindowHeaderBar.stageStyle) {
-            DslLayer.child(editor)(())
-          }(using owner)
-        }
+      case None if opening.add(location) =>
+        // The first bytes decide the editor (§10.1). A file that cannot be read goes to the text editor, which says why.
+        environment.tasks.run { cancel =>
+          given Cancel = cancel
+          val source = environment.content.open(location)
+          try ContentProbe(location.name, source.size, source.head(8192))
+          finally source.close()
+        } { result =>
+          opening.remove(location)
+          val probe = result match
+            case Right(found)               => Some(found)
+            case Left(VfsError.NotFound(_)) => Some(ContentProbe(location.name, 0, Array.emptyByteArray))
+            case Left(_)                    => None
+          probe.flatMap(ContentEditor.choose(contentEditors, _, environment.limits)) match
+            case Some(editor) =>
+              show(location, 1200.0, 860.0)(editor.open(EditRequest(location, () => editors.remove(location), () => openText(location))))
+            case None => openText(location)
+        }: Unit
+      case None => ()
+
+  private def openText(location: Location): Unit =
+    show(location, 1040.0, 760.0)(new EditorWindow(environment, interaction, location, () => editors.remove(location)))
+
+  private def show(location: Location, width: Double, height: Double)(create: => EditorComponent): Unit =
+    windows.owner.foreach { owner =>
+      val editor = create
+      editors.put(location, editor)
+      FxRuntime.openStage(location.name, width, height, stageStyle = WindowHeaderBar.stageStyle) {
+        DslLayer.child(editor)(())
+      }(using owner)
+    }
 
 /** Buttons of the viewer and editor toolbars. They keep their whole label when the window gets
   * narrow; the text fields give way instead.
   */
-private object ToolbarButtons:
+private[jcommander] object ToolbarButtons:
   def text(action: Action, shortcut: String = "")(using AbstractComponent, I18nRuntime): Unit =
     button(action) { b ?=>
       focusTraversable = false
@@ -244,7 +273,7 @@ final class EditorWindow(
     interaction: Interaction,
     location: Location,
     onClosed: () => Unit
-) extends AbstractCustomComponent:
+) extends EditorComponent:
   private val loaded     = Property(false)
   private val failure    = Property(Option.empty[Message])
   private val notice     = Property("")
@@ -256,9 +285,6 @@ final class EditorWindow(
   private val grammar    = Property(Syntax.forFileName(location.name).getOrElse(Syntax.Plain))
   private var document   = EditorText("", TextEncoding.Utf8, System.lineSeparator())
   private var editorRef  = Option.empty[CodeEditor]
-
-  def bringToFront(): Unit =
-    if !isDisposed then StageComponent.toFront()(using this)
 
   override def compose(): Unit =
     given AbstractComponent = this

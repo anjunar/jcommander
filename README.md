@@ -10,6 +10,8 @@ Dateien lassen sich zwischen Panels oder auf einen Ordner ziehen. Markierte Eint
 
 Die Oberfläche verwendet `scala-jfx`. Scala EE CDI erstellt und verbindet die Dienste für Dateisystem und Einstellungen. Scala EE Reflection erzeugt beim Build deren Metadaten. Die UI gibt es in 16 Sprachen: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch (Brasilien), Schwedisch, Türkisch, Tschechisch, Russisch, Ukrainisch, Japanisch, Koreanisch und Chinesisch (vereinfacht). Voreingestellt ist **Systemstandard**: Die Oberfläche folgt der Anzeigesprache des Systems (sonst Englisch). In **F1 → Einstellungen** lässt sich eine feste Sprache wählen.
 
+F4 öffnet Word-Dokumente (.docx, .dotx) und Markdown-Dateien in einem eigenen Editor, alle anderen Dateien im Texteditor. F3 und die Schnellansicht zeigen Word-Dokumente nur zum Lesen. Kann ein Word-Dokument nicht vollständig erhalten werden, fragt JCommander vor dem Speichern. Den Namen für Kommentare und Änderungen legen die Einstellungen fest. Der Editor stammt aus dem Schwesterprojekt `scala-ee-ui-ember`.
+
 ## Start
 
 Voraussetzungen sind JDK 25, sbt 2 und ein Desktop mit Display. Sind die Bibliotheken bereits im lokalen Ivy-Repository vorhanden, genügt im Projektordner:

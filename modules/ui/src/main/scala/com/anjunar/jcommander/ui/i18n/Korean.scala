@@ -19,6 +19,7 @@ object Korean extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Korean extends Translation:
     i18n"Hashing $done of $total files …" -> "파일 {total}개 중 {done}개 계산 중 …",
     i18n"Stopped" -> "중지됨",
     i18n"Saved as $name" -> "{name}(으)로 저장됨",
+    i18n"Not everything can be saved" -> "일부 내용을 저장할 수 없습니다",
+    i18n"Saving $name as a Word file would lose this:" -> "{name}을(를) Word 파일로 저장하면 다음 내용이 손실됩니다:",
+    i18n"Content: $what" -> "내용: {what}",
+    i18n"Formatting: $what" -> "서식: {what}",
+    i18n"Part of the file: $what" -> "파일의 일부: {what}",
+    i18n"Reference without a target: $what" -> "대상이 없는 참조: {what}",
+    i18n"Author in documents" -> "문서 작성자",
+    i18n"Edit source" -> "원본 텍스트 편집",
+    i18n"Save anyway" -> "그래도 저장",
+    i18n"Save as a copy" -> "복사본으로 저장",
+    i18n"File name of the copy" -> "복사본의 파일 이름",
+    i18n"Replace file" -> "파일 바꾸기",
+    i18n"$name already exists. Replace it?" -> "{name}이(가) 이미 있습니다. 바꾸시겠습니까?",
     i18n"The file lists no checksums" -> "이 파일에는 체크섬이 없습니다",
     i18n"All $count files are intact" -> "파일 {count}개가 모두 정상입니다",
     i18n"$good intact, $bad damaged, $missing missing" -> "정상 {good}개, 손상 {bad}개, 누락 {missing}개",

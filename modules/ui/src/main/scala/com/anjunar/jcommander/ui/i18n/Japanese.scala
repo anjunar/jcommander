@@ -19,6 +19,7 @@ object Japanese extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Japanese extends Translation:
     i18n"Hashing $done of $total files …" -> "{total} ファイル中 {done} を計算中 …",
     i18n"Stopped" -> "停止しました",
     i18n"Saved as $name" -> "{name} として保存しました",
+    i18n"Not everything can be saved" -> "一部の内容を保存できません",
+    i18n"Saving $name as a Word file would lose this:" -> "{name} を Word ファイルとして保存すると、次の内容が失われます:",
+    i18n"Content: $what" -> "内容: {what}",
+    i18n"Formatting: $what" -> "書式: {what}",
+    i18n"Part of the file: $what" -> "ファイルの一部: {what}",
+    i18n"Reference without a target: $what" -> "参照先のない参照: {what}",
+    i18n"Author in documents" -> "文書の作成者",
+    i18n"Edit source" -> "ソースを編集",
+    i18n"Save anyway" -> "このまま保存",
+    i18n"Save as a copy" -> "コピーとして保存",
+    i18n"File name of the copy" -> "コピーのファイル名",
+    i18n"Replace file" -> "ファイルを置き換える",
+    i18n"$name already exists. Replace it?" -> "{name} は既に存在します。置き換えますか?",
     i18n"The file lists no checksums" -> "このファイルにはチェックサムがありません",
     i18n"All $count files are intact" -> "{count} 個のファイルはすべて正常です",
     i18n"$good intact, $bad damaged, $missing missing" -> "正常 {good}、破損 {bad}、欠落 {missing}",

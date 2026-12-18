@@ -19,6 +19,7 @@ object ChineseSimplified extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object ChineseSimplified extends Translation:
     i18n"Hashing $done of $total files …" -> "正在计算 {done} / {total} 个文件 …",
     i18n"Stopped" -> "已停止",
     i18n"Saved as $name" -> "已保存为 {name}",
+    i18n"Not everything can be saved" -> "无法保存全部内容",
+    i18n"Saving $name as a Word file would lose this:" -> "将 {name} 保存为 Word 文件会丢失以下内容：",
+    i18n"Content: $what" -> "内容：{what}",
+    i18n"Formatting: $what" -> "格式：{what}",
+    i18n"Part of the file: $what" -> "文件的一部分：{what}",
+    i18n"Reference without a target: $what" -> "没有目标的引用：{what}",
+    i18n"Author in documents" -> "文档作者",
+    i18n"Edit source" -> "编辑源文本",
+    i18n"Save anyway" -> "仍然保存",
+    i18n"Save as a copy" -> "另存为副本",
+    i18n"File name of the copy" -> "副本的文件名",
+    i18n"Replace file" -> "替换文件",
+    i18n"$name already exists. Replace it?" -> "{name} 已存在。要替换吗？",
     i18n"The file lists no checksums" -> "该文件不包含校验和",
     i18n"All $count files are intact" -> "全部 {count} 个文件完好",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} 个完好，{bad} 个损坏，{missing} 个缺失",

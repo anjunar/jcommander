@@ -19,6 +19,7 @@ object Polish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Polish extends Translation:
     i18n"Hashing $done of $total files …" -> "Obliczanie {done} z {total}…",
     i18n"Stopped" -> "Zatrzymano",
     i18n"Saved as $name" -> "Zapisano jako {name}",
+    i18n"Not everything can be saved" -> "Nie wszystko można zapisać",
+    i18n"Saving $name as a Word file would lose this:" -> "Zapisanie {name} jako pliku Word spowoduje utratę:",
+    i18n"Content: $what" -> "Zawartość: {what}",
+    i18n"Formatting: $what" -> "Formatowanie: {what}",
+    i18n"Part of the file: $what" -> "Część pliku: {what}",
+    i18n"Reference without a target: $what" -> "Odwołanie bez celu: {what}",
+    i18n"Author in documents" -> "Autor w dokumentach",
+    i18n"Edit source" -> "Edytuj źródło",
+    i18n"Save anyway" -> "Zapisz mimo to",
+    i18n"Save as a copy" -> "Zapisz jako kopię",
+    i18n"File name of the copy" -> "Nazwa pliku kopii",
+    i18n"Replace file" -> "Zastąp plik",
+    i18n"$name already exists. Replace it?" -> "{name} już istnieje. Zastąpić?",
     i18n"The file lists no checksums" -> "Plik nie zawiera sum kontrolnych",
     i18n"All $count files are intact" -> "Nieuszkodzone pliki: {count}",
     i18n"$good intact, $bad damaged, $missing missing" -> "nieuszkodzone: {good}, uszkodzone: {bad}, brakujące: {missing}",

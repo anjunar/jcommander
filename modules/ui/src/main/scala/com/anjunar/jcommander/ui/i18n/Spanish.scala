@@ -19,6 +19,7 @@ object Spanish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Spanish extends Translation:
     i18n"Hashing $done of $total files …" -> "Calculando {done} de {total|# archivo|# archivos}…",
     i18n"Stopped" -> "Detenido",
     i18n"Saved as $name" -> "Guardado como {name}",
+    i18n"Not everything can be saved" -> "No se puede guardar todo",
+    i18n"Saving $name as a Word file would lose this:" -> "Al guardar {name} como archivo de Word se perdería lo siguiente:",
+    i18n"Content: $what" -> "Contenido: {what}",
+    i18n"Formatting: $what" -> "Formato: {what}",
+    i18n"Part of the file: $what" -> "Parte del archivo: {what}",
+    i18n"Reference without a target: $what" -> "Referencia sin destino: {what}",
+    i18n"Author in documents" -> "Autor en documentos",
+    i18n"Edit source" -> "Editar el código fuente",
+    i18n"Save anyway" -> "Guardar de todos modos",
+    i18n"Save as a copy" -> "Guardar como copia",
+    i18n"File name of the copy" -> "Nombre de archivo de la copia",
+    i18n"Replace file" -> "Reemplazar archivo",
+    i18n"$name already exists. Replace it?" -> "{name} ya existe. ¿Reemplazarlo?",
     i18n"The file lists no checksums" -> "El archivo no contiene sumas de comprobación",
     i18n"All $count files are intact" -> "{count|El archivo está intacto|Los # archivos están intactos}",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} intactos, {bad} dañados, {missing} faltan",

@@ -11,6 +11,7 @@ import com.anjunar.jcommander.core.{
   Tasks,
   Workspace
 }
+import com.anjunar.jcommander.document.EmberLanguages
 import com.anjunar.jcommander.spi.Interaction
 import com.anjunar.jcommander.state.{StartupConfig, StateStore}
 import com.anjunar.jcommander.ui.{CommanderServices, CommanderWindow, CommanderWindows, ViewRenderers}
@@ -40,7 +41,7 @@ object Main:
         FxRuntime.launch(
           "JCommander",
           stageStyle = WindowHeaderBar.stageStyle,
-          environment = FxEnvironment(i18n = Languages.createRuntime(None)),
+          environment = FxEnvironment(i18n = Languages.createRuntime(None, EmberLanguages.catalog)),
           icons = applicationIcons
         ) {
           store.initializeFrom(config)

@@ -19,6 +19,7 @@ object German extends Translation:
   private val blocks, changed, deleted, inserted, limit = ()
   private val good, bad, missing, failed, algorithm = ()
   private val command, key = ()
+  private val what = ()
   private val scheme, method, archive, seconds, minutes, hours = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = Seq(
@@ -528,6 +529,19 @@ object German extends Translation:
     i18n"Hashing $done of $total files …" -> "Berechne {done} von {total|# Datei|# Dateien} …",
     i18n"Stopped" -> "Angehalten",
     i18n"Saved as $name" -> "Gespeichert als {name}",
+    i18n"Not everything can be saved" -> "Nicht alles lässt sich speichern",
+    i18n"Saving $name as a Word file would lose this:" -> "Beim Speichern von {name} als Word-Datei ginge das verloren:",
+    i18n"Content: $what" -> "Inhalt: {what}",
+    i18n"Formatting: $what" -> "Formatierung: {what}",
+    i18n"Part of the file: $what" -> "Teil der Datei: {what}",
+    i18n"Reference without a target: $what" -> "Verweis ohne Ziel: {what}",
+    i18n"Author in documents" -> "Autor in Dokumenten",
+    i18n"Edit source" -> "Quelltext bearbeiten",
+    i18n"Save anyway" -> "Trotzdem speichern",
+    i18n"Save as a copy" -> "Als Kopie speichern",
+    i18n"File name of the copy" -> "Dateiname der Kopie",
+    i18n"Replace file" -> "Datei ersetzen",
+    i18n"$name already exists. Replace it?" -> "{name} existiert bereits. Ersetzen?",
     i18n"The file lists no checksums" -> "Die Datei enthält keine Prüfsummen",
     i18n"All $count files are intact" -> "{count|Die Datei ist|Alle # Dateien sind} unversehrt",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} unversehrt, {bad} beschädigt, {missing} fehlen",

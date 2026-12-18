@@ -5,10 +5,11 @@ version      := "0.1.0-SNAPSHOT"
 exportJars := false
 
 lazy val openJfxVersion         = "26.0.2"
-lazy val scalaEeCdiVersion      = "1.0.0-SNAPSHOT"
-lazy val scalaEePropertyVersion = "1.0.0-SNAPSHOT"
-lazy val scalaEeUiVersion       = "1.0.0-SNAPSHOT"
-lazy val scalaEeJsonVersion     = "1.0.0-SNAPSHOT"
+lazy val scalaEeCdiVersion      = "1.1.0"
+lazy val scalaEePropertyVersion = "1.1.0"
+lazy val scalaEeUiVersion       = "1.1.1-SNAPSHOT"
+lazy val scalaEeJsonVersion     = "1.1.0"
+lazy val emberVersion           = "3.5.0-SNAPSHOT"
 lazy val scalaTestVersion       = "3.2.20"
 lazy val commonsCompressVersion = "1.28.0"
 lazy val xzVersion              = "1.10"
@@ -319,12 +320,26 @@ lazy val viewer = project
     }
   )
 
+// The Word and Markdown editors on Ember (§10.1). The viewer stays free of Ember; Ember brings its own modules along.
+lazy val document = project
+  .in(file("modules/document"))
+  .dependsOn(viewer, spiTestkit % Test)
+  .enablePlugins(ScalaEeCdiPlugin)
+  .settings(cdiLibrarySettings)
+  .settings(
+    name                     := "jcommander-document",
+    Test / parallelExecution := false,
+    libraryDependencies ++= Seq("docx", "fx-document-control", "fx-page", "fx-ribbon", "fx-review", "fx-handles", "fx-control", "icons", "page-actions",
+      "review-actions", "autocorrect", "templates", "languages").map(module => "com.anjunar" %% s"scala-ee-ui-ember-$module" % emberVersion),
+    libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test
+  )
+
 // --- Application assembly (cdiApplication := true) ---
 
 lazy val app = {
   val application = Project("app", file("modules/app"))
   .configs(NativeImageSupport)
-  .dependsOn(viewer, vfsLocal, vfsArchive, vfsSftp, vfsHttp, vfsSmb, platformPortable, spiTestkit % Test)
+  .dependsOn(viewer, document, vfsLocal, vfsArchive, vfsSftp, vfsHttp, vfsSmb, platformPortable, spiTestkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
   .settings(commonSettings)
   .settings(
@@ -407,6 +422,7 @@ lazy val app = {
         "jcommander-app" / "reachability-metadata.json"
       val globs = Seq(
         "com/anjunar/**/*.css",
+        "ember/**/*.css",
         "com/anjunar/**/*.json",
         "com/anjunar/**/*.png",
         "com/anjunar/**/*.svg",
@@ -468,6 +484,7 @@ lazy val root = {
     platformMacos,
     ui,
     viewer,
+    document,
     app
   )
   .settings(

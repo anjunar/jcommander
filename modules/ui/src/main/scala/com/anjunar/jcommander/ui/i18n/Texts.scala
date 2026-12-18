@@ -207,6 +207,17 @@ object Texts:
       case "elevation.ask" => i18n"Access denied. Repeat the operation with administrator rights?"
       case "editor.discardTitle" => i18n"Unsaved changes"
       case "editor.discard"      => i18n"Discard the changes to ${named("name", arg("name"))}?"
+      case "document.lossTitle"    => i18n"Not everything can be saved"
+      case "document.loss"         => i18n"Saving ${named("name", arg("name"))} as a Word file would lose this:"
+      case "document.loss.content"   => i18n"Content: ${named("what", arg("what"))}"
+      case "document.loss.format"    => i18n"Formatting: ${named("what", arg("what"))}"
+      case "document.loss.part"      => i18n"Part of the file: ${named("what", arg("what"))}"
+      case "document.loss.reference" => i18n"Reference without a target: ${named("what", arg("what"))}"
+      case "document.saveAnyway"   => i18n"Save anyway"
+      case "document.saveCopy"     => i18n"Save as a copy"
+      case "document.copyName"     => i18n"File name of the copy"
+      case "document.replaceTitle" => i18n"Replace file"
+      case "document.replace"      => i18n"${named("name", arg("name"))} already exists. Replace it?"
 
       case key if key.startsWith("command.") => command(key.stripPrefix("command."))
       case key                               => I18n.literal(key)

@@ -1,5 +1,46 @@
 # Handover: `JCommander`
 
+## Laufende Arbeit: Ember 3 (Word- und Markdown-Editor) · Stand 2026-12-18, 11:25
+
+> Dieser Abschnitt wird während der Arbeit fortgeschrieben. Alles darunter beschreibt den Stand **vor** der Integration.
+
+**Auftrag (2026-12-18):** „So Ember ist fertig, bitte in den JCommander integrieren“. Umfang und Aufbau stehen in [ARCHITECTURE.md](ARCHITECTURE.md) §10.1. Committet im Zweig `claude/project-thread-6tvkni`, getrennt vom Ausbau der Lizenzierung und vom Linux-Build.
+
+### Stand: eingebaut, Abnahme von Hand offen
+
+- **F4** öffnet .docx/.dotx im Word-Fenster und .md/.markdown im Markdown-Editor, sonst den Texteditor. **F3 und Schnellansicht** zeigen Word-Dokumente nur zum Lesen. Code: `modules/document` (`DocumentWindow`, `MarkdownWindow`, `WordMode`, `WordDocuments`, `DocumentPictures`), Editor-Wahl in `viewer/ContentEditors.scala` und `FxViewerLauncher.edit`.
+- **Embers Texte in allen 16 Sprachen** (Auftrag des Eigentümers vom 2026-12-18): Menüband, Dialoge und Statusleiste des Word-Fensters und das Markdown-Feld. Code: `document/EmberLanguages.scala`, `Languages.catalogWith`, in Ember `ember-languages`; dort auch Monatsnamen, Datumsformate und Abschnittsnamen in den Modulen `field`, `page-actions` und `section`.
+- **Einstellung „Autor in Dokumenten“** (`viewer.author`), alle neuen Texte in 16 Sprachen.
+- **Versionen:** scala-ee-Familie `1.1.0` (Maven Central), scala-ee-ui `1.1.1-SNAPSHOT` und Ember `3.5.0-SNAPSHOT` nur lokal in `~/.ivy2/local`. Ember ist der Stand `ce819f3`, auf diesem Rechner seit dem 2026-12-18 in `master` (elf Commits vor `origin/master`, nicht gepusht). scala-ee-ui ist `origin/1.1.x` plus die nicht committete Änderung `FxRuntime.applicationIcons` / `launch(icons = …)` aus dem Arbeitsbaum von `scala-ee-ui`, die `Main` braucht.
+
+### Geprüft (2026-12-18)
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `sbt --server "app/cdiValidate" "Test/testOnly *"` | 133 Beans, 0 Fehler, 0 Warnungen; 295 Tests bestanden, 0 fehlgeschlagen, 3 übersprungen wie zuvor |
+| davon `document/Test` | 20 Tests, die meisten in echten Fenstern: Laden mit Tabelle und Bild, Tippen, Speichern, Verlustabfrage mit allen drei Antworten, Autor, leere und kaputte Datei, Nur-Lesen-Ansicht, Farben nach Thema, Markdown mit Front Matter, rohem HTML und Bildern, Embers Texte in allen Sprachen |
+| `sbt --server nativeImageSmoke` | Native Image mit dem Endstand gebaut, Rauchtest mit DOCX-Durchlauf bestanden; `target/native-image/JCommander.exe` hat jetzt 168 MB (vor Ember rund 92 MB) |
+| Aussehen | Bilder beider Fenster und der Ansicht angesehen, Word und Markdown hell und dunkel in Ordnung; das Word-Fenster auch auf Französisch, Japanisch und Russisch |
+| Ember, Zweig `fx-theme-colors` | `testJVM`: 2.841 Tests bestanden, 0 fehlgeschlagen, 1 übersprungen; dazu die Scala.js-Tests der geänderten Module |
+
+### Nächste Schritte
+
+1. **Ember 3.5 und scala-ee-ui 1.1.1 veröffentlichen** (Sache des Eigentümers) und hier auf die fertigen Versionen gehen. Vorher baut JCommander nur auf einem Rechner, der beide in `~/.ivy2/local` hat. Ember muss den Stand ab `ce819f3` haben: `DocumentColors` und `MarkdownHost` brauchen `theme`, `EmberLanguages` braucht das Modul `ember-languages`.
+2. **In der EXE von Hand prüfen:** Tippen mit Akzent- und Tottasten, Eingabemethoden, Zwischenablage, Drucken, Schriften, F4 und F3 aus dem Hauptfenster.
+3. **Dateien aus Microsoft Word** öffnen, ändern, speichern und in Word wieder öffnen. Auf diesem Rechner gibt es kein Word; geprüft sind nur selbst gebaute DOCX.
+4. **Übersetzungen von Muttersprachlern lesen lassen.** Embers Texte in 14 Sprachen (alle außer Deutsch und Englisch) hat noch niemand gegengelesen. Sie liegen in Ember unter `ember-languages`, je Sprache eine Datei. Embers vier Dokumentvorlagen gibt es nur auf Deutsch und Englisch.
+
+### Worauf zu achten ist
+
+- Kein `Path.of(URI)`: Es zieht über `FileSystemProvider.installedProviders` den Anbieter von smbj in das Native Image und bricht den Build ab. `DocumentPictures` nimmt `new File(uri).toPath`.
+- Das Profil zum Einlesen muss das **mit Seiten** sein: `options.pages.get.profile(options.profile)`.
+- Ein anderes Dokument heißt ein anderer `FxDocumentEditor`; der Editor wird nicht neu befüllt. Ohne gesetzten Cursor ist das Menüband grau, deshalb setzt `DocumentWindow` ihn beim Öffnen an den Anfang.
+- `viewer` hat schon einen `DocumentMode` (Markdown- und HTML-Vorschau); der für Word heißt `WordMode`.
+- Ein ins Dokument eingefügtes Bild von außerhalb des Dokumentordners lässt den Export vermutlich mit einer Fehlermeldung scheitern (im Code gesehen, nicht getestet).
+- Ember ist gegen OpenJFX 25.0.5.1 gebaut, JCommander nutzt 26.0.2. Tests und Rauchtest zeigen keine Unverträglichkeit.
+
+---
+
 ## Aktueller Stand · 2026-12-06
 
 Der Stufenplan aus [ARCHITECTURE.md](ARCHITECTURE.md) (§16, Phasen 1 bis einschließlich 8) ist im Multi-Modul-Build vollständig umgesetzt und kompiliert sowie testet grün.

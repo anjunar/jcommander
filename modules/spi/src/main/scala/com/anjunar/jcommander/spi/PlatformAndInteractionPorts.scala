@@ -102,7 +102,8 @@ final case class SettingsEdit(
     iconStyle: String = "theme",
     parseLimitMb: Int = 32,
     imageLimitMb: Int = 64,
-    editorLimitMb: Int = 16
+    editorLimitMb: Int = 16,
+    author: String = ""
 )
 
 enum FavoriteChoice:
@@ -116,6 +117,11 @@ trait Interaction:
   def showInfo(title: Message, detail: Message): Unit
   def confirm(title: Message, prompt: Message): Boolean
   def askText(title: Message, prompt: Message, initial: String): Option[String]
+
+  /** A question with more than two answers: `details` are listed under the prompt, the index of the chosen answer
+    * comes back, nothing when the user cancels.
+    */
+  def choose(title: Message, prompt: Message, details: Seq[Message], answers: Seq[Message]): Option[Int] = None
 
   /** Pattern prompt of mark and unmark by pattern (Num+ and Num−): `recent` are the patterns used
     * before, newest first. Rich UIs offer them in a list; the default asks with the newest.

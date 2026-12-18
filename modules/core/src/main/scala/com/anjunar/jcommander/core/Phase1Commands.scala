@@ -282,7 +282,8 @@ class AppAndSystemCommands(
       iconStyle = panels.iconStyle.get,
       parseLimitMb = viewer.parseLimitMb.get,
       imageLimitMb = viewer.imageLimitMb.get,
-      editorLimitMb = viewer.editorLimitMb.get
+      editorLimitMb = viewer.editorLimitMb.get,
+      author = viewer.author.get
     )
     interaction.editSettings(current).foreach { edited =>
       val refreshNeeded =
@@ -299,6 +300,7 @@ class AppAndSystemCommands(
         viewer.parseLimitMb.set(math.max(1, edited.parseLimitMb))
         viewer.imageLimitMb.set(math.max(1, edited.imageLimitMb))
         viewer.editorLimitMb.set(math.max(1, edited.editorLimitMb))
+        viewer.author.set(edited.author.trim)
       }
       stateStore.scheduleSave()
       if refreshNeeded then

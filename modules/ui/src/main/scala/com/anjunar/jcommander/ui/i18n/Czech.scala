@@ -19,6 +19,7 @@ object Czech extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Czech extends Translation:
     i18n"Hashing $done of $total files …" -> "Počítá se {done} z {total|# souboru|# souborů|# souborů} …",
     i18n"Stopped" -> "Zastaveno",
     i18n"Saved as $name" -> "Uloženo jako {name}",
+    i18n"Not everything can be saved" -> "Všechno nelze uložit",
+    i18n"Saving $name as a Word file would lose this:" -> "Uložením {name} jako souboru Word by se ztratilo:",
+    i18n"Content: $what" -> "Obsah: {what}",
+    i18n"Formatting: $what" -> "Formátování: {what}",
+    i18n"Part of the file: $what" -> "Část souboru: {what}",
+    i18n"Reference without a target: $what" -> "Odkaz bez cíle: {what}",
+    i18n"Author in documents" -> "Autor v dokumentech",
+    i18n"Edit source" -> "Upravit zdrojový text",
+    i18n"Save anyway" -> "Přesto uložit",
+    i18n"Save as a copy" -> "Uložit jako kopii",
+    i18n"File name of the copy" -> "Název souboru kopie",
+    i18n"Replace file" -> "Nahradit soubor",
+    i18n"$name already exists. Replace it?" -> "{name} již existuje. Nahradit?",
     i18n"The file lists no checksums" -> "Soubor neobsahuje žádné kontrolní součty",
     i18n"All $count files are intact" -> "{count|Soubor je|Všechny # soubory jsou|Všech # souborů je} v pořádku",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} v pořádku, {bad} poškozeno, {missing} chybí",

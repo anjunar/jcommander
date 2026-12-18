@@ -848,6 +848,20 @@ Der Modus „Archivinhalt" der Vorlage ist hier keine eigene Darstellung: Er zei
 
 Der **Editor** nutzt `CodeArea`/`RichTextArea` aus `jfx.incubator.richtext`, gekapselt in `scala-ee-ui-javafx-richtext` (§15.2), damit Änderungen der Incubator-API an einer Stelle aufgefangen werden. Speichern läuft über die `ContentSource` zurück ins virtuelle Dateisystem. Fällt das Incubator-Modul aus (§17, Nr. 4), bleibt `TextArea` als Rückfall.
 
+### 10.1 Word- und Markdown-Dokumente mit Ember 3
+
+Word-Dokumente (.docx, .dotx) und Markdown-Dateien bearbeitet JCommander mit dem Editor Ember 3 (`scala-ee/scala-ee-ui-ember`, Version 3.5). Eingeplant am 2026-12-15, eingebaut am 2026-12-18 (§16, Phase 9).
+
+- **Modul:** `jcommander-document` (`modules/document`), abhängig von `viewer` und Embers JVM-Artefakten; `app` nimmt es auf. `viewer` bleibt frei von Ember.
+- **F4:** `FxViewerLauncher` liest den Anfang der Datei im Hintergrund und wählt unter den `ContentEditor`-Beans (`accepts(probe, limits)` mit Rang). .docx und .dotx öffnen das Dokumentfenster (`DocumentWindow`: Menüband, Lineal, Seiten, Kommentare, Änderungsverfolgung, Druck), .md und .markdown den Markdown-Editor (`MarkdownWindow`), alles andere und jeder Lesefehler den Texteditor.
+- **Markdown:** „Quelltext bearbeiten“ öffnet dieselbe Datei im Texteditor. Gespeichert wird nur nach einer Änderung, mit Kodierung und Zeilenenden der Datei; dabei schreibt Ember den ganzen Text in seiner eigenen Markdown-Form. Verloren geht nichts, deshalb gibt es keine Rückfrage: Front Matter bleibt außerhalb des Editors und wird unverändert vorangestellt, rohes HTML und Bilder aus dem Netz zeigt Embers Feld als Quelltext, Dateien mit eingebetteten Bildern (`data:`) gehen in den Texteditor.
+- **F3 und Schnellansicht:** `WordMode`, Modus „Dokument“, nur lesend in Embers Fließansicht.
+- **Laden und Speichern:** über `ContentService` und das virtuelle Dateisystem wie beim Texteditor. Ist Embers Verlustbericht nicht leer, fragt `Interaction.choose` vor dem Speichern („Trotzdem speichern“, „Als Kopie speichern“, „Abbrechen“). Nach einem Verlust, dem der Nutzer zugestimmt hat, fragt dasselbe Fenster nicht noch einmal. Bilder liegen je Dokument in einem temporären Ordner (`DocumentPictures`), weil JavaFX Adressen aus dem Speicher nicht laden kann; erlaubt sind nur Dateien von dort, beim Schließen verschwindet der Ordner.
+- **Autor** für Kommentare und Änderungen: Einstellung `viewer.author`, leer steht für den Benutzernamen des Systems.
+- **Sprachen:** Embers Texte gibt es in denselben 16 Sprachen wie JCommanders eigene. Sie liegen in Embers Modul `ember-languages` (seit 3.5) und kommen über `EmberLanguages` herein: `labels` für Menüband, Dialoge und Statusleiste der Word-Dokumente, `catalog` für das Markdown-Feld: JCommanders Katalog, um Embers Meldungen ergänzt (`Languages.catalogWith`). `Main` gibt ihn dem Hauptfenster und damit allen Fenstern. Haben beide denselben Text („Undo“), bleibt JCommanders Übersetzung. So bleiben `ui` und `viewer` frei von Ember. Eine neue Sprache braucht auch dort ein Objekt, sonst zeigt Ember Englisch. Embers vier Dokumentvorlagen gibt es nur auf Deutsch und Englisch.
+- **Farben:** JCommander setzt für Embers Klassen per CSS nur Abstände. Die Farben des Dokuments gibt `DocumentColors` als `FxTheme` hinein (`FxDocumentEditor.theme` und `FxEditor.theme`, beide seit Ember 3.5): Die Fließansicht von Word-Dokumenten und der Markdown-Editor folgen dem hellen und dunklen Thema, auch beim Umschalten im offenen Fenster; Seiten bleiben weiß wie im Druck. Die Werte sind die der Stylesheets, ein Test vergleicht sie.
+- **Native Image:** Der DOCX-Durchlauf gehört zum `--smoke-test`. `Path.of(URI)` darf im Code nicht vorkommen: Es zieht alle `FileSystemProvider` in das Image, auch den von smbj, und bricht den Build ab.
+
 ---
 
 ## 11. Suche & Terminal
@@ -1132,6 +1146,7 @@ Die Phasen 3 bis 7 sind Adapter hinter Ports und lassen sich umordnen oder neben
 | **6 – Archive** | Provider, Backends, Packen und Entpacken als Aufträge | Archive als Ordner |
 | **7 – SFTP** | Provider, Profile, Host-Keys, `SecretStore` | Remote vollwertig |
 | **8 – Ausbau** | Eingebettetes Terminal, native Backends für Linux und macOS | – |
+| **9 – Word-Dokumente (Ember 3)** | Jede Stufe erst nach ihrem Ember-Release (§10.1): J1 nach Ember 2.1.0 `jcommander-document` mit Editor-Wahl in F4 und .md-Dateien in Embers Markdown-Editor, zugleich der Durchstich im Native Image unter Windows (Tippen, Tottasten, IME, Zwischenablage), dazu scala-ee-ui 1.1.x; J2 mit 3.0 `jcommander-document`, Editor-Wahl in F4, Modus „Dokument“ in F3 und Schnellansicht, Speichern mit Verlustbericht, 16 Sprachen, Rauchtest-Schritt; J3 mit 3.1 Seitenansicht, Kopf- und Fußzeilen, Fußnoten, Druck; J4 mit 3.2 Kommentare und Änderungsverfolgung | .docx aus Word öffnen, ändern, speichern und in Word ohne Reparatur öffnen. *Eingebaut am 2026-12-18 mit Ember 3.5 in einem Schritt; die Abnahme mit echten Word-Dateien steht aus.* |
 
 Der Umstieg auf `scala-ee-json-mapper` ist vollzogen (2026-12-08): `JsonStateCodec` ersetzt den Übergangs-Codec hinter `StateCodec`, das Dateiformat blieb gleich (§9.3).
 
@@ -1155,6 +1170,8 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | 2026-12-05 | Linux und macOS bekommen vorerst keine eigene C++-Bibliothek. Ihre Backends steuern Systemprogramme an (`gio`, `pkexec`, `secret-tool`, `script`, `osascript`, `security`) oder bleiben im reinen JVM (Freedesktop-Papierkorb, Mount-Tabelle, Icon-Themes). Kopieren im Kern und Klonen von Dateien übernimmt `Files.copy` des JDK dort bereits selbst; eine eigene Engine kommt erst, wenn Messungen sie rechtfertigen (§5.2). |
 | 2026-12-08 | Die Oberfläche gibt es in 16 Sprachen, voreingestellt folgt sie der Anzeigesprache des Systems. Übersetzungen sind `Translation`-Objekte im Code statt Ressourcenbündeln; Pluralregeln für slawische und ostasiatische Sprachen liegen in `Languages`. Sprachen, die von rechts nach links laufen, sind zurückgestellt (§12.5). |
 | 2026-12-05 | Kurzliste und Kacheln sind keine eigenen Ansichtsarten, sondern Darstellungen der Listenansicht (`HasDisplayMode`, gespeichert als `display` im Zustand der Liste). So teilen sie Cursor, Markierung, Sortierung und Befehle mit der Tabelle (§7). |
+| 2026-12-15 | Word-Dokumente bearbeitet JCommander künftig mit Ember 3 (scalajs-ember 3.x); .md-Dateien schon ab Ember 2.1.0 mit Embers Markdown-Editor. Eingeplant, nicht gebaut (§10.1, §16 Phase 9, Offen Nr. 11). |
+| 2026-12-18 | Word- und Markdown-Dokumente sind mit Ember 3.5 eingebaut (§10.1). Embers Farben werden über dessen Farbeinstellung gesetzt, nicht über eigene CSS-Regeln. |
 | 2026-12-15 | JCommander hat keine Lizenzprüfung. Testversion, Lizenzschlüssel und persönliche Builds mit Wasserzeichen (eingebaut am 2026-12-08) sind wieder entfernt. |
 
 ### Offen
@@ -1171,6 +1188,7 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | 8 | **Windows auf ARM, macOS auf Intel** | FFM im Native Image ist dort nicht als unterstützt dokumentiert. Da nur das Native Image ausgeliefert wird (2026-12-08), gibt es dort vorerst kein Paket. |
 | 9 | **Brücke: Adapter oder Typklassen** | Start mit den Adaptern der Brücke; was nur gelesen wird, nimmt scala-ee-ui über seine vorhandenen Quell-Typklassen an. Ob scala-ee-ui auch `tableView`, `foreach`, `dynamic` und die `bind…`-Funktionen auf Typklassen umstellt, entscheidet sich nach den ersten Ansichten. Die Instanzen für `ReadOnlyProperty` lägen dann in einer Klebeschicht: zunächst in `jcommander-ui`, mit einem zweiten Nutzer in einem kleinen eigenen Modul (§15.1). |
 | 10 | **Fenster-Handle** | *Entschieden (siehe oben):* Suche über den Fenstertitel in der nativen Bibliothek. |
+| 11 | **Word-Dokumente mit Ember 3** | *Eingebaut (2026-12-18), Abnahme offen:* Im Native Image ist das Lesen und Schreiben einer kleinen DOCX geprüft. Noch zu prüfen: Eingabemethoden und Tottasten mit statisch gelinktem JavaFX, Zwischenablage, Drucken über Java2D (unter macOS ohne AWT, dort notfalls über das Systemprogramm), Schriften (metrisch passende freie Schriften neben die Programmdatei statt ins Image) und Dateien aus Microsoft Word. Ember 3.5 und scala-ee-ui 1.1.1 sind noch nicht veröffentlicht. |
 
 ---
 

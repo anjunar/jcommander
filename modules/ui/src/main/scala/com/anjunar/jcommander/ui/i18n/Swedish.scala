@@ -19,6 +19,7 @@ object Swedish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
+  private val what = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
@@ -519,6 +520,19 @@ object Swedish extends Translation:
     i18n"Hashing $done of $total files …" -> "Beräknar {done} av {total|# fil|# filer} …",
     i18n"Stopped" -> "Stoppad",
     i18n"Saved as $name" -> "Sparad som {name}",
+    i18n"Not everything can be saved" -> "Allt kan inte sparas",
+    i18n"Saving $name as a Word file would lose this:" -> "Om {name} sparas som Word-fil går detta förlorat:",
+    i18n"Content: $what" -> "Innehåll: {what}",
+    i18n"Formatting: $what" -> "Formatering: {what}",
+    i18n"Part of the file: $what" -> "Del av filen: {what}",
+    i18n"Reference without a target: $what" -> "Referens utan mål: {what}",
+    i18n"Author in documents" -> "Författare i dokument",
+    i18n"Edit source" -> "Redigera källtext",
+    i18n"Save anyway" -> "Spara ändå",
+    i18n"Save as a copy" -> "Spara som kopia",
+    i18n"File name of the copy" -> "Kopians filnamn",
+    i18n"Replace file" -> "Ersätt fil",
+    i18n"$name already exists. Replace it?" -> "{name} finns redan. Ersätta?",
     i18n"The file lists no checksums" -> "Filen innehåller inga kontrollsummor",
     i18n"All $count files are intact" -> "{count|Filen är|Alla # filer är} intakta",
     i18n"$good intact, $bad damaged, $missing missing" -> "{good} intakta, {bad} skadade, {missing} saknas",
