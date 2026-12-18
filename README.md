@@ -2,6 +2,8 @@
 
 A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and JavaFX. It is modelled on RCommander. The design and its decisions are described in [ARCHITECTURE.md](ARCHITECTURE.md), the state of the work in [HANDOVER.md](HANDOVER.md) (both in German).
 
+![JCommander](jcommander.png)
+
 So far, JCommander is developed and tested on Windows x64. The Linux packages are built and pass the smoke test, but nobody has tested the user interface there by hand yet. The macOS installer has not been tried yet.
 
 ## Features
