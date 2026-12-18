@@ -109,11 +109,17 @@ jobs:
   macos:
     name: macOS Apple Silicon (DMG)
     if: github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'macos'
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, heap: 8g }
+          - { runner: macos-15, heap: 7g }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
       # The runner has 7 GB of memory, but native-image runs out of it with a heap of 6 GB: macOS has to swap the rest.
-      NATIVE_IMAGE_OPTIONS: "-J-Xmx8g --parallelism=3"
+      NATIVE_IMAGE_OPTIONS: "-J-Xmx${{ matrix.heap }} --parallelism=3"
     steps:
       - uses: actions/checkout@v7
 
@@ -150,7 +156,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: jcommander-macos-arm64
+          name: jcommander-macos-arm64-${{ matrix.runner }}
           path: target/installer/*.dmg
           if-no-files-found: error
 
