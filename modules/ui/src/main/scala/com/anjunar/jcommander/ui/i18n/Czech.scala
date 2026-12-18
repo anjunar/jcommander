@@ -104,7 +104,6 @@ object Czech extends Translation:
     i18n"Drives" -> "Jednotky",
     i18n"Servers" -> "Servery",
     i18n"New connection…" -> "Nové připojení…",
-    i18n"Connect to a server via SFTP" -> "Připojit se k serveru přes SFTP",
     i18n"Path" -> "Cesta",
     i18n"Filter…" -> "Filtr…",
     i18n"No entries" -> "Žádné položky",

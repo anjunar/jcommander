@@ -104,7 +104,6 @@ object Russian extends Translation:
     i18n"Drives" -> "Диски",
     i18n"Servers" -> "Серверы",
     i18n"New connection…" -> "Новое подключение…",
-    i18n"Connect to a server via SFTP" -> "Подключиться к серверу по SFTP",
     i18n"Path" -> "Путь",
     i18n"Filter…" -> "Фильтр…",
     i18n"No entries" -> "Нет элементов",

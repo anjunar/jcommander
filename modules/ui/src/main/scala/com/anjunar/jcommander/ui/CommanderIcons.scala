@@ -63,7 +63,7 @@ object CommanderIcons:
 
   val drive: Glyph = Glyph(17, 16, Part.Box(1.5, 3.5, 14, 9, 3, "glyph-outline"), stroke(4.5, 9.5, 7.5, 9.5))
 
-  /** Two stacked server units: a saved SFTP connection in the root picker. */
+  /** Two stacked server units: a saved server in the root picker. */
   val server: Glyph = Glyph(
     17,
     16,

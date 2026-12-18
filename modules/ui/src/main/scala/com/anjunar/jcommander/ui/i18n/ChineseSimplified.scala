@@ -104,7 +104,6 @@ object ChineseSimplified extends Translation:
     i18n"Drives" -> "驱动器",
     i18n"Servers" -> "服务器",
     i18n"New connection…" -> "新建连接…",
-    i18n"Connect to a server via SFTP" -> "通过 SFTP 连接服务器",
     i18n"Path" -> "路径",
     i18n"Filter…" -> "筛选…",
     i18n"No entries" -> "没有项目",

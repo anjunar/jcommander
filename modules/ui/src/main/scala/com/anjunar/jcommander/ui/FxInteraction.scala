@@ -514,7 +514,7 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
           )
         }
         val connectRow = choosing(
-          pickerRow(CommanderIcons.plus, i18n"New connection…".resolveNow, i18n"Connect to a server via SFTP".resolveNow, false),
+          pickerRow(CommanderIcons.plus, i18n"New connection…".resolveNow, i18n"Connect to a server".resolveNow, false),
           RootChoice.NewConnection
         )
         val rows = driveRows ++ serverRows :+ connectRow

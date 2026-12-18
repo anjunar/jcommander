@@ -104,7 +104,6 @@ object Japanese extends Translation:
     i18n"Drives" -> "ドライブ",
     i18n"Servers" -> "サーバー",
     i18n"New connection…" -> "新しい接続…",
-    i18n"Connect to a server via SFTP" -> "SFTP でサーバーに接続",
     i18n"Path" -> "パス",
     i18n"Filter…" -> "フィルター…",
     i18n"No entries" -> "項目がありません",

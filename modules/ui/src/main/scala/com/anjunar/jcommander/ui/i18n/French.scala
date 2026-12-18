@@ -104,7 +104,6 @@ object French extends Translation:
     i18n"Drives" -> "Lecteurs",
     i18n"Servers" -> "Serveurs",
     i18n"New connection…" -> "Nouvelle connexion…",
-    i18n"Connect to a server via SFTP" -> "Se connecter à un serveur via SFTP",
     i18n"Path" -> "Chemin",
     i18n"Filter…" -> "Filtrer…",
     i18n"No entries" -> "Aucune entrée",

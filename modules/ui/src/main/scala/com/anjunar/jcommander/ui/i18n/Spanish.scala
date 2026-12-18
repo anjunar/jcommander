@@ -104,7 +104,6 @@ object Spanish extends Translation:
     i18n"Drives" -> "Unidades",
     i18n"Servers" -> "Servidores",
     i18n"New connection…" -> "Nueva conexión…",
-    i18n"Connect to a server via SFTP" -> "Conectar a un servidor por SFTP",
     i18n"Path" -> "Ruta",
     i18n"Filter…" -> "Filtrar…",
     i18n"No entries" -> "Sin entradas",

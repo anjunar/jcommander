@@ -104,7 +104,6 @@ object Ukrainian extends Translation:
     i18n"Drives" -> "Диски",
     i18n"Servers" -> "Сервери",
     i18n"New connection…" -> "Нове підключення…",
-    i18n"Connect to a server via SFTP" -> "Підключитися до сервера через SFTP",
     i18n"Path" -> "Шлях",
     i18n"Filter…" -> "Фільтр…",
     i18n"No entries" -> "Немає елементів",

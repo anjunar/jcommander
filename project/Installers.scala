@@ -38,8 +38,10 @@ object Installers {
   def packageVersion(version: String): String =
     sys.props.getOrElse("jcommander.packageVersion", version.takeWhile(c => c.isDigit || c == '.').stripSuffix("."))
 
-  /** Builds the installer of the host system from `image`, the folder of the native image, into `dest`. */
-  def build(base: File, image: File, version: String, dest: File, log: Logger): Seq[File] = {
+  /** Builds the installer of the host system from `image`, the folder of the native image, into `dest`.
+    * `linuxWindowClass` is the WM_CLASS of the windows on Linux.
+    */
+  def build(base: File, image: File, version: String, linuxWindowClass: String, dest: File, log: Logger): Seq[File] = {
     val os    = Os.host
     val stage = base / "target" / "installer-stage"
     IO.delete(Seq(dest, stage))
@@ -50,8 +52,8 @@ object Installers {
       case Os.MacOs   => Seq(macDmg(base, image, v, stage, dest, log))
       case Os.Linux =>
         val built = Seq(
-          Option.when(onPath("dpkg-deb"))(linuxDeb(linuxTree(base, image, stage / "deb"), v, stage, dest, log)),
-          Option.when(onPath("rpmbuild"))(linuxRpm(linuxTree(base, image, stage / "rpm-root"), v, stage, dest, log))
+          Option.when(onPath("dpkg-deb"))(linuxDeb(linuxTree(base, image, linuxWindowClass, stage / "deb"), v, stage, dest, log)),
+          Option.when(onPath("rpmbuild"))(linuxRpm(linuxTree(base, image, linuxWindowClass, stage / "rpm-root"), v, stage, dest, log))
         ).flatten
         if (built.isEmpty) sys.error("Neither dpkg-deb nor rpmbuild is installed: no Linux package can be built.")
         built
@@ -190,7 +192,7 @@ object Installers {
   // --- Linux ---
 
   /** The installed tree: the program in /opt/jcommander, `jcommander` on the PATH, a menu entry and the icons. */
-  private def linuxTree(base: File, image: File, root: File): File = {
+  private def linuxTree(base: File, image: File, windowClass: String, root: File): File = {
     copyInto(shipped(image, Os.Linux), root / "opt" / "jcommander")
     IO.createDirectory(root / "usr" / "bin")
     Files.createSymbolicLink((root / "usr" / "bin" / "jcommander").toPath, Paths.get("/opt/jcommander/JCommander"))
@@ -202,6 +204,7 @@ object Installers {
          |Comment=$Description
          |Exec=/opt/jcommander/JCommander
          |Icon=jcommander
+         |StartupWMClass=$windowClass
          |Terminal=false
          |Categories=System;FileTools;FileManager;Utility;
          |""".stripMargin
@@ -212,6 +215,10 @@ object Installers {
         root / "usr" / "share" / "icons" / "hicolor" / s"${size}x$size" / "apps" / "jcommander.png"
       )
     }
+    IO.copyFile(
+      base / "packaging" / "icons" / "jcommander.svg",
+      root / "usr" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "jcommander.svg"
+    )
     root
   }
 
@@ -274,6 +281,7 @@ object Installers {
          |/usr/bin/jcommander
          |/usr/share/applications/jcommander.desktop
          |/usr/share/icons/hicolor/*/apps/jcommander.png
+         |/usr/share/icons/hicolor/scalable/apps/jcommander.svg
          |""".stripMargin
     )
     run(

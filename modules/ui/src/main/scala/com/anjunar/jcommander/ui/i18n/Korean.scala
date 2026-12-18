@@ -104,7 +104,6 @@ object Korean extends Translation:
     i18n"Drives" -> "드라이브",
     i18n"Servers" -> "서버",
     i18n"New connection…" -> "새 연결…",
-    i18n"Connect to a server via SFTP" -> "SFTP로 서버에 연결",
     i18n"Path" -> "경로",
     i18n"Filter…" -> "필터…",
     i18n"No entries" -> "항목 없음",

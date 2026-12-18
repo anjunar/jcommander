@@ -17,3 +17,7 @@ final class SmokeTestSpec extends AnyFunSuite:
     assert(SmokeTest.folderOf(Array("--smoke-test", "x")).contains(Paths.get("x")))
     assert(SmokeTest.folderOf(Array("--portable")).isEmpty)
     assert(SmokeTest.folderOf(Array.empty).isEmpty)
+
+  test("the Linux menu entry names the window class that JavaFX takes from the application class"):
+    val name = System.getProperty("jcommander.linuxWindowClass")
+    assert(classOf[javafx.application.Application].isAssignableFrom(Class.forName(name)))

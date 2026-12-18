@@ -104,7 +104,6 @@ object Swedish extends Translation:
     i18n"Drives" -> "Enheter",
     i18n"Servers" -> "Servrar",
     i18n"New connection…" -> "Ny anslutning…",
-    i18n"Connect to a server via SFTP" -> "Anslut till en server via SFTP",
     i18n"Path" -> "Sökväg",
     i18n"Filter…" -> "Filtrera…",
     i18n"No entries" -> "Inga poster",

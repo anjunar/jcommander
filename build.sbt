@@ -25,6 +25,17 @@ lazy val jsvgVersion            = "2.2.0"
   */
 lazy val nativeImageLocales = Seq("en", "de", "es", "fr", "it", "nl", "pl", "pt", "sv", "tr", "cs", "ru", "uk", "ja", "ko", "zh")
 
+/** The name JavaFX gives the windows on Linux (WM_CLASS): the application class that FxRuntime.launch starts. The menu
+  * entry names it (StartupWMClass), or the dock shows a running JCommander without its icon. SmokeTestSpec checks it.
+  */
+lazy val linuxWindowClass = "com.anjunar.scalaee.ui.javafx.component.FxApplicationLauncher"
+
+/** File names on Linux are UTF-8. A native image keeps the encoding of the locale it was built in, and a container has
+  * none: without this, umlauts in names are lost.
+  */
+lazy val utf8Locale: Seq[(String, String)] =
+  if (Installers.Os.host == Installers.Os.Linux) Seq("LC_ALL" -> "C.UTF-8") else Nil
+
 lazy val NativeImageSupport = config("nativeImageSupport").hide
 lazy val nativeImage        = taskKey[File]("Build the GraalVM native executable of this system into target/native-image")
 lazy val buildWindowsNative = taskKey[File]("Build the Windows x64 native library with CMake")
@@ -356,6 +367,7 @@ lazy val app = {
     // load earlier (other suites, the startup test looking for the window), so it is on from the start there.
     Test / javaOptions ++= Seq("-Djavafx.enablePreview=true", "-Djavafx.suppressPreviewWarning=true"),
     Test / javaOptions += "-Djcommander.nativeImageLocales=" + nativeImageLocales.mkString(","),
+    Test / javaOptions += "-Djcommander.linuxWindowClass=" + linuxWindowClass,
     libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test,
     libraryDependencies ++= Seq(
       "us.hebi.graalvm" % "jfx-static-feature" % "1.1.1"            % NativeImageSupport,
@@ -413,7 +425,7 @@ lazy val app = {
         )
       )
       val launcher = jdkTool(javaHome.value, "native-image")
-      val exit = scala.sys.process.Process(Seq(launcher, "@" + arguments.getAbsolutePath), base).!
+      val exit = scala.sys.process.Process(Seq(launcher, "@" + arguments.getAbsolutePath), base, utf8Locale*).!
       if (exit != 0) sys.error(s"Native Image exited with code $exit")
       output / (if (windows) "JCommander.exe" else "JCommander")
     },
@@ -441,7 +453,8 @@ lazy val app = {
       try {
         val exit = scala.sys.process.Process(
           Seq(executable.getAbsolutePath, "--smoke-test", folder.getAbsolutePath),
-          executable.getParentFile
+          executable.getParentFile,
+          utf8Locale*
         ).!
         if (exit != 0) sys.error(s"The smoke test of the native image failed with code $exit")
       } finally IO.delete(folder)
@@ -455,6 +468,7 @@ lazy val app = {
         (ThisBuild / baseDirectory).value,
         executable.getParentFile,
         version.value,
+        linuxWindowClass,
         (ThisBuild / baseDirectory).value / "target" / "installer",
         streams.value.log
       )
