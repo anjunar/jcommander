@@ -161,8 +161,7 @@ sbt --server nativeImageSmoke   # führt JCommander.exe --smoke-test <tempDir> a
 
 ## 4. Bekannte Lücken, Abweichungen & Offene Punkte
 
-1. **[README.md](README.md) ist noch auf dem Stand von Phase 3 (`2026-12-05 12:30`):**
-   Die README beschreibt aktuell nur das Zwei-Panel-Grundgerüst, lokale Dateioperationen und die native Windows-DLL. Die in den Phasen 4–8 ergänzten Funktionen (Viewer F3 / QuickView `Ctrl+Q` / Editor F4, Archiv-VFS inkl. `archive.pack`, SFTP-Profile, Baum-/Kurz-/Miniatur-/Info-Ansicht, Dateisuche `Alt+F7`, eingebettetes Terminal, Linux-/macOS-Backends sowie `jpackageImage` / `nativeImageSmoke`) fehlen dort noch.
+1. **Erledigt (2026-12-18):** [README.md](README.md) beschreibt den aktuellen Stand.
 2. **Git-Arbeitsbaum uncommittet:**
    Auf dem Initial-Commit `e9c8bdb` liegen sämtliche Änderungen und neuen Module (`modules/*`, `native/*`, `project/WindowsNativeBuild.scala`, aktualisierte [ARCHITECTURE.md](ARCHITECTURE.md) und [build.sbt](build.sbt)) uncommittet im Working Tree. Zudem müssen die lokalen Snapshots in `~/.ivy2/local` (insbesondere `scala-ee-ui-javafx*` inkl. `scala-ee-ui-javafx-richtext` und `scala-ee-ui-javafx-terminal`) präsent bleiben.
 3. **Native Image auf macOS und Linux ungeprüft:**
@@ -178,7 +177,7 @@ sbt --server nativeImageSmoke   # führt JCommander.exe --smoke-test <tempDir> a
 
 ## 5. Empfohlene nächste Schritte
 
-1. **[README.md](README.md) aktualisieren:** Funktionsumfang (Phasen 4–8), Tastenkürzel-Übersicht (F3/F4/`Ctrl+Q`/`Alt+F7`/Terminal/SFTP/Packen) und Packaging-Befehle (`nativeImage`, `nativeImageSmoke`, `installer`) an den aktuellen Stand angleichen.
+1. **Erledigt (2026-12-18):** [README.md](README.md) aktualisiert.
 2. **Gezielte Tests für `viewer` ergänzen:** Kompakte Headless-Tests für `ContentProbe`, `EditorText` (BOM/UTF-8/CRLF-Erhalt) und die strukturierten Daten-Modi (`TableMode`, `TreeDataMode`, `HexMode`) anlegen.
 3. **Native Image auf macOS und Linux bauen:** `sbt --server installer` dort ausführen, DMG bzw. DEB/RPM installieren und das Programm gegen F3/F4 (`CodeArea`), Systemsymbole und eine SFTP-Verbindung prüfen.
 4. **Git-Stand sichern:** Nach Sichtung in saubere Commits überführen (in `scala-ee-ui` ebenso wie in `jcommander`).
