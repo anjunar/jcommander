@@ -11,7 +11,7 @@
 - **F4** öffnet .docx/.dotx im Word-Fenster und .md/.markdown im Markdown-Editor, sonst den Texteditor. **F3 und Schnellansicht** zeigen Word-Dokumente nur zum Lesen. Code: `modules/document` (`DocumentWindow`, `MarkdownWindow`, `WordMode`, `WordDocuments`, `DocumentPictures`), Editor-Wahl in `viewer/ContentEditors.scala` und `FxViewerLauncher.edit`.
 - **Embers Texte in allen 16 Sprachen** (Auftrag des Eigentümers vom 2026-12-18): Menüband, Dialoge und Statusleiste des Word-Fensters und das Markdown-Feld. Code: `document/EmberLanguages.scala`, `Languages.catalogWith`, in Ember `ember-languages`; dort auch Monatsnamen, Datumsformate und Abschnittsnamen in den Modulen `field`, `page-actions` und `section`.
 - **Einstellung „Autor in Dokumenten“** (`viewer.author`), alle neuen Texte in 16 Sprachen.
-- **Versionen:** scala-ee-Familie `1.1.0` (Maven Central), scala-ee-ui `1.1.1-SNAPSHOT` und Ember `3.5.0-SNAPSHOT` nur lokal in `~/.ivy2/local`. Ember ist der Stand `ce819f3`, auf diesem Rechner seit dem 2026-12-18 in `master` (elf Commits vor `origin/master`, nicht gepusht). scala-ee-ui ist `origin/1.1.x` plus die nicht committete Änderung `FxRuntime.applicationIcons` / `launch(icons = …)` aus dem Arbeitsbaum von `scala-ee-ui`, die `Main` braucht.
+- **Versionen:** alles von Maven Central: scala-ee-Familie `1.1.0`, scala-ee-ui `1.1.1` (bringt `FxRuntime.applicationIcons` und `launch(icons = …)`, die `Main` braucht) und Ember `3.5.0` (Stand `ce819f3`), beide am 2026-12-18 veröffentlicht. JCommander braucht keine lokalen Snapshots in `~/.ivy2/local` mehr.
 
 ### Geprüft (2026-12-18)
 
@@ -25,7 +25,7 @@
 
 ### Nächste Schritte
 
-1. **Ember 3.5 und scala-ee-ui 1.1.1 veröffentlichen** (Sache des Eigentümers) und hier auf die fertigen Versionen gehen. Vorher baut JCommander nur auf einem Rechner, der beide in `~/.ivy2/local` hat. Ember muss den Stand ab `ce819f3` haben: `DocumentColors` und `MarkdownHost` brauchen `theme`, `EmberLanguages` braucht das Modul `ember-languages`.
+1. **Erledigt (2026-12-18): Ember 3.5.0 und scala-ee-ui 1.1.1 sind auf Maven Central**, `build.sbt` nennt die fertigen Versionen. Geprüft mit leerer Ivy-Ablage und leerem Download-Cache: JCommander baut und testet nur mit dem, was im Netz liegt. Das Native Image ist mit den fertigen Versionen noch nicht neu gebaut.
 2. **In der EXE von Hand prüfen:** Tippen mit Akzent- und Tottasten, Eingabemethoden, Zwischenablage, Drucken, Schriften, F4 und F3 aus dem Hauptfenster.
 3. **Dateien aus Microsoft Word** öffnen, ändern, speichern und in Word wieder öffnen. Auf diesem Rechner gibt es kein Word; geprüft sind nur selbst gebaute DOCX.
 4. **Übersetzungen von Muttersprachlern lesen lassen.** Embers Texte in 14 Sprachen (alle außer Deutsch und Englisch) hat noch niemand gegengelesen. Sie liegen in Ember unter `ember-languages`, je Sprache eine Datei. Embers vier Dokumentvorlagen gibt es nur auf Deutsch und Englisch.
