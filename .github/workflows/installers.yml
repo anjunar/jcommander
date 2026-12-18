@@ -7,9 +7,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    # Until this file is on the default branch, GitHub offers no manual start: a change to it starts the build.
-    branches: ["claude/project-thread-6tvkni"]
-    paths: [".github/workflows/installers.yml"]
 
 permissions:
   contents: read
