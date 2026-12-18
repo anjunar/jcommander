@@ -29,10 +29,15 @@ object SmokeTest:
         given Cancel = Cancel.Uncancelled
         val source = Files.writeString(directory.resolve("smoke-source.txt"), "JCommander smoke test")
         val target = Files.createDirectories(directory.resolve("smoke-target"))
+        // A native image with the wrong file name encoding cannot name or list this folder.
+        val umlauts = "Öffentlich-äß-日本"
+        Files.createDirectories(directory.resolve(umlauts))
 
         val vfs = container.select[Vfs].get
         val listed = vfs.listAll(Location.fromLocalPath(directory)).map(_.name)
         check(listed.contains("smoke-source.txt"), s"listing misses the source: ${listed.mkString(", ")}")
+
+        check(listed.contains(umlauts), s"listing garbles names beyond ASCII: ${listed.mkString(", ")}")
 
         // Windows always has shell icons: in the native image through the native library.
         val icon = container.select[IconService].get.iconFor(Some(source), source.getFileName.toString, directory = false, 16)
