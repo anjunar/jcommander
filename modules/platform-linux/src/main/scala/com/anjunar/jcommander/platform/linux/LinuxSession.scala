@@ -1,9 +1,10 @@
 package com.anjunar.jcommander.platform.linux
 
+import java.io.File
 import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Path, Paths}
+import java.nio.file.Path
 import java.util.Arrays
 import scala.util.control.NonFatal
 
@@ -89,7 +90,8 @@ object GnomeFileClipboard:
     val lines = text.split("\r?\n").iterator.map(_.trim).filter(_.nonEmpty).toVector
     lines.headOption.filter(head => head == "copy" || head == "cut").flatMap { head =>
       val paths = lines.tail.flatMap { line =>
-        try Some(Paths.get(URI.create(line)))
+        // Not `Path.of(uri)`: it asks for every installed file system, which the native image cannot hold.
+        try Some(new File(URI.create(line)).toPath)
         catch case NonFatal(_) => None
       }
       Option.when(paths.nonEmpty)(paths -> (head == "cut"))
