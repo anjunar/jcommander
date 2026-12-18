@@ -934,8 +934,7 @@ Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Format
 3. JavaFX startet. Auf dem App-Thread entsteht der Zustandsbaum, die Datei wird hineingemischt, der Plattform-Modus als unveränderlicher Schnappschuss festgehalten.
 4. Backends werden beim ersten Bedarf ausgewählt (§5.3).
 5. Fenster und Layoutbaum werden aus der Sitzung aufgebaut; jede Ansicht lädt ihren Inhalt als Task.
-6. Ist das Fenster sichtbar und gibt es weder einen Stempel noch einen Schlüssel noch Testzeit, öffnet sich der Lizenzdialog; ohne Lizenz endet das Programm (§18).
-7. Beim Beenden: Rückfrage bei laufenden Aufträgen, Zustand speichern, Mounts schließen, Container schließen.
+6. Beim Beenden: Rückfrage bei laufenden Aufträgen, Zustand speichern, Mounts schließen, Container schließen.
 
 ---
 
@@ -946,9 +945,7 @@ Kern und Adapter liefern nie fertigen Text, sondern `Message(key, args)`. Format
 lazy val domain       = module("domain")
 lazy val spi          = module("spi").dependsOn(domain)
 lazy val state        = module("state").dependsOn(spi)
-lazy val licensing    = module("licensing")                         // nur JDK (§18)
-lazy val licenseTool  = module("license-tool").dependsOn(licensing) // Werkzeug des Verkäufers, nicht ausgeliefert
-lazy val core         = module("core").dependsOn(spi, state, licensing)
+lazy val core         = module("core").dependsOn(spi, state)
 lazy val presentation = module("presentation").dependsOn(core)      // kein JavaFX
 lazy val ui           = module("ui").dependsOn(presentation)        // + scala-ee-ui-javafx-controls, scala-ee-property-javafx
 lazy val viewer       = module("viewer").dependsOn(ui)
@@ -981,8 +978,7 @@ lazy val app          = module("app")
 | **Oberfläche** | Wenige Tests je Ansicht | FX-Tests von scala-ee-ui (brauchen ein Display) |
 | **Zustand** | Format und Migrationen | Golden-Files für `config.json` |
 | **Nativ** | C++-Tests; FFM-Durchstich aus Scala | Windows-CI |
-| **Native Image** | Start, Listing, eine Kopie über die native Engine, Ed25519 und HMAC, Testzeit, Stempel, Build-Kennung | Rauchtest |
-| **Lizenz** | Schlüssel, Fälschung, Ablauf, Sperre, Testzeit mit Uhr und gelöschter Ablage, Stempel | `LicensingSpec` (§18) |
+| **Native Image** | Start, Listing, eine Kopie über die native Engine | Rauchtest |
 | **Konsistenz** | Befehls-IDs, Keymap, Kataloge | Reflection-basierter Test (§12.2) |
 
 ---
@@ -1159,7 +1155,7 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | 2026-12-05 | Linux und macOS bekommen vorerst keine eigene C++-Bibliothek. Ihre Backends steuern Systemprogramme an (`gio`, `pkexec`, `secret-tool`, `script`, `osascript`, `security`) oder bleiben im reinen JVM (Freedesktop-Papierkorb, Mount-Tabelle, Icon-Themes). Kopieren im Kern und Klonen von Dateien übernimmt `Files.copy` des JDK dort bereits selbst; eine eigene Engine kommt erst, wenn Messungen sie rechtfertigen (§5.2). |
 | 2026-12-08 | Die Oberfläche gibt es in 16 Sprachen, voreingestellt folgt sie der Anzeigesprache des Systems. Übersetzungen sind `Translation`-Objekte im Code statt Ressourcenbündeln; Pluralregeln für slawische und ostasiatische Sprachen liegen in `Languages`. Sprachen, die von rechts nach links laufen, sind zurückgestellt (§12.5). |
 | 2026-12-05 | Kurzliste und Kacheln sind keine eigenen Ansichtsarten, sondern Darstellungen der Listenansicht (`HasDisplayMode`, gespeichert als `display` im Zustand der Liste). So teilen sie Cursor, Markierung, Sortierung und Befehle mit der Tabelle (§7). |
-| 2026-12-08 | Verkauf über den Shop von Anjunar Stack (PayPal). 30 Tage Testzeit, dann Lizenzschlüssel mit Ed25519-Signatur, offline geprüft, ohne Gerätebindung. Persönliche Builds tragen die Lizenz des Käufers als Stempel, jede Programmdatei ihre Build-Kennung. Keine Authenticode-Signatur (§18). |
+| 2026-12-15 | JCommander hat keine Lizenzprüfung. Testversion, Lizenzschlüssel und persönliche Builds mit Wasserzeichen (eingebaut am 2026-12-08) sind wieder entfernt. |
 
 ### Offen
 
@@ -1175,84 +1171,6 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | 8 | **Windows auf ARM, macOS auf Intel** | FFM im Native Image ist dort nicht als unterstützt dokumentiert. Da nur das Native Image ausgeliefert wird (2026-12-08), gibt es dort vorerst kein Paket. |
 | 9 | **Brücke: Adapter oder Typklassen** | Start mit den Adaptern der Brücke; was nur gelesen wird, nimmt scala-ee-ui über seine vorhandenen Quell-Typklassen an. Ob scala-ee-ui auch `tableView`, `foreach`, `dynamic` und die `bind…`-Funktionen auf Typklassen umstellt, entscheidet sich nach den ersten Ansichten. Die Instanzen für `ReadOnlyProperty` lägen dann in einer Klebeschicht: zunächst in `jcommander-ui`, mit einem zweiten Nutzer in einem kleinen eigenen Modul (§15.1). |
 | 10 | **Fenster-Handle** | *Entschieden (siehe oben):* Suche über den Fenstertitel in der nativen Bibliothek. |
-
----
-
-## 18. Lizenzierung
-
-JCommander wird über den Shop von Anjunar Stack verkauft, bezahlt mit PayPal (Entscheidung 2026-12-08). Nach einer Testphase von 30 Tagen braucht das Programm eine Lizenz. Geprüft wird ausschließlich offline: Es gibt weder eine Online-Aktivierung noch eine Bindung an ein Gerät. Jeder Käufer kann einen eigenen Build bekommen, der seine Lizenz als Wasserzeichen trägt. Ausgeliefert wird ohne Authenticode-Signatur, weil das Zertifikat Geld kostet.
-
-### 18.1 Module
-
-| Modul | Inhalt |
-| --- | --- |
-| `licensing` | Reines JDK, ohne JavaFX und CDI: `LicenseKey` und `Ed25519` (Format, Signatur), `LicenseRules` (Ablauf, Sperrliste), `Trial` (Testzeit), `BuildStamp` (Wasserzeichen), `LicenseCheck` (Reihenfolge der Quellen), `BuildInfo` (Build-Kennung), `LicenseConfig` (`license.properties`) |
-| `core` | `LicenseService` (`DefaultLicenseService`) mit `status` und `problem` als Properties, `LicensePlaces` (Ablageorte), der Port `LicenseDialog`, `LicenseCommands` mit dem Befehl `app.license` und der Prüfung beim Start |
-| `ui` | `FxLicenseDialog` (Status, Eingabe des Schlüssels, Kaufen, Version und Build) und der Hinweis „Testversion: noch N Tage“ im Fensterkopf, der den Dialog öffnet |
-| `license-tool` | Das Werkzeug des Verkäufers: Schlüsselpaar, Lizenzschlüssel, persönliche Builds, Prüfung fremder Programmdateien. Es gehört nicht zur Auslieferung |
-
-### 18.2 Lizenzschlüssel
-
-```text
-JC1.<Nutzdaten>.<Signatur>
-```
-
-- Nutzdaten und Signatur sind Base64url ohne Auffüllzeichen.
-- Die Nutzdaten sind UTF-8-Zeilen der Form `feld=wert`: `product=JCommander`, `id` (Lizenznummer, etwa `JC-20261208-7KQ2MX`), `name`, `email`, `issued` (ISO-Datum) und optional `expires` (ISO-Datum, letzter gültiger Tag).
-- Signiert wird mit Ed25519 der ASCII-Text `JC1.<Nutzdaten>`. Im Programm steckt nur der öffentliche Schlüssel (`license.properties`), der private bleibt beim Verkäufer.
-- Ein unbekanntes oder doppeltes Feld macht den Schlüssel ungültig. So nimmt eine ältere Version keinen Schlüssel an, der eine Einschränkung trägt, die sie nicht kennt.
-- Leerraum im Schlüssel zählt nicht, er darf also umbrochen und eingerückt aus einer E-Mail kommen.
-- Der Shop kann Schlüssel mit jeder Ed25519-Implementierung selbst ausstellen (JDK, libsodium, Node `crypto`), wenn er dieses Format einhält.
-- Gesperrte Lizenznummern stehen in `LicenseRules.revoked` und wirken ab der nächsten Version.
-
-### 18.3 Testzeit
-
-- 30 Tage ab dem ersten Start, danach erscheint beim Start ein modaler Dialog mit „Aktivieren“, „Lizenz kaufen“ und „Beenden“. Wer ihn ohne gültige Lizenz schließt, beendet das Programm.
-- Es gibt zwei Ablagen mit demselben Eintrag `1:<Starttag>:<zuletzt gesehener Tag>:<HMAC>`: `trial.dat` neben `config.json` und eine zweite im lokalen Datenordner (`%LOCALAPPDATA%\JCommander`, `~/Library/Preferences/JCommander`, `$XDG_DATA_HOME/jcommander` bzw. `~/.local/share/jcommander`).
-- Es gilt der früheste Starttag und der späteste gesehene Tag. Wird die Uhr zurückgestellt, gibt es keine Tage zurück. Fehlt eine Ablage, wird sie aus der anderen neu geschrieben. Sind alle Ablagen verändert, ist die Testzeit vorbei.
-- `--config` verschiebt diese Orte nicht, eine eigene Konfigurationsdatei setzt die Testzeit also nicht zurück.
-- Grenze der Offline-Prüfung: Wer beide Ablagen löscht, beginnt von vorn. Das ist hingenommen.
-
-### 18.4 Build-Kennung und persönliche Builds
-
-- **Build-Kennung:** build.sbt erzeugt beim Bauen `build.properties` im Modul `licensing` mit Version, Commit (mit `-dirty` bei Änderungen im Arbeitsbaum) und UTC-Zeitpunkt, etwa `0.1.0-SNAPSHOT+e9c8bdb5dee0-dirty.20261208T151532Z`. Jede Programmdatei trägt sie, der Lizenzdialog zeigt sie, `inspect` findet sie in einer fremden Datei.
-- **Stempel (Wasserzeichen):** `personalize` kopiert `target/native-image` nach `target/customers/<Lizenznummer>/image` und hängt den Lizenzschlüssel des Käufers an die Programmdatei an: `<Schlüssel, UTF-8> "JCSTAMP1" <Länge, 4 Byte> <CRC-32, 4 Byte>`, Big Endian. Windows und Linux laden eine Programmdatei, ohne auf Daten hinter ihren Sektionen zu schauen.
-- Beim Start liest das Native Image das letzte MiB seiner eigenen Datei. Ein gültiger Stempel zählt als Lizenz (Quelle `Build`): Der Käufer muss nichts eingeben, der Dialog zeigt „Diese Kopie wurde für diese Lizenz gebaut.“ Eine weitergegebene Kopie nennt im Dialog und in `inspect` den Käufer.
-- Der Stempel ist signiert wie jeder Schlüssel und lässt sich nicht fälschen. Wer ihn abschneidet, landet in der Testzeit. Das Wasserzeichen erkennt also Weitergabe, es verhindert kein gezieltes Knacken.
-- Eine Windows-Programmdatei mit Signatur wird nicht gestempelt, weil das die Signatur bräche. Kommt später eine Signatur dazu, wird zuerst gestempelt und dann signiert; `read` sucht den Stempel deshalb vor einer angehängten Signatur.
-- **Ohne Signatur** zeigt Windows SmartScreen beim ersten Öffnen des MSI eine Warnung („Weitere Informationen“, dann „Trotzdem ausführen“). Jedes persönliche MSI hat einen eigenen Hash und sammelt deshalb keine Reputation. Nach der Installation startet JCommander ohne Rückfrage.
-
-### 18.5 Reihenfolge und Ablageorte
-
-`LicenseCheck.evaluate` prüft in dieser Reihenfolge: Stempel der eigenen Programmdatei, gespeicherter Schlüssel, Testzeit. Ein ungültiger Stempel oder Schlüssel fällt auf die Testzeit zurück; der Grund steht in `LicenseService.problem` und im Dialog.
-
-| Was | Wo |
-| --- | --- |
-| Eingegebener Schlüssel | `license.key` neben `config.json` |
-| Testzeit | `trial.dat` neben `config.json` und im lokalen Datenordner (§18.3) |
-| Stempel | Am Ende der eigenen Programmdatei, nur im Native Image |
-| Öffentlicher Schlüssel, Kaufseite | `modules/licensing/src/main/resources/.../license.properties` (`publicKey`, `purchaseUrl`; leer blendet „Lizenz kaufen“ aus) |
-
-`-Djcommander.licenseHome=<Ordner>` legt alles in einen Ordner und `-Djcommander.licenseStamp=<Datei>` nennt die gestempelte Datei. Beides gilt nur auf der JVM (Tests, `sbt run`), das Native Image ignoriert es.
-
-### 18.6 Werkzeug des Verkäufers
-
-```powershell
-# Einmalig: Schlüsselpaar nach ~/.jcommander-license, öffentlichen Schlüssel in license.properties eintragen
-sbt --server "licenseTool/run keygen --install"
-# Lizenzschlüssel ausgeben (Lizenznummer wird erzeugt, --expires ist optional)
-sbt --server "licenseTool/run issue --name \"Anna Muster\" --email anna@example.org"
-# Persönlicher Build: kopiert target/native-image, stempelt die EXE, schreibt license.txt
-sbt --server nativeImage "licenseTool/run personalize --name \"Anna Muster\" --email anna@example.org"
-# MSI dieses Käufers aus target/customers/<Lizenznummer>/image
-sbt --server "customerInstaller JC-20261208-7KQ2MX"
-# Für wen und aus welchem Build ist diese Datei?
-sbt --server "licenseTool/run inspect C:/Pfad/JCommander.exe"
-```
-
-- Der private Schlüssel liegt in `~/.jcommander-license/private.key` (oder `--key`, oder Umgebungsvariable `JCOMMANDER_LICENSE_KEY`). Er gehört nie ins Repository und braucht eine Sicherung: Geht er verloren, lassen sich für ausgelieferte Versionen keine Schlüssel mehr ausstellen; wer ihn hat, kann beliebig Lizenzen ausstellen.
-- `keygen` überschreibt keinen vorhandenen privaten Schlüssel.
-- `issue` warnt, wenn der öffentliche Schlüssel des Builds nicht zum privaten passt.
 
 ---
 

@@ -76,15 +76,6 @@
 .search-button .label { -fx-text-fill: -jc-subtle; }
 .search-button .keycap { -fx-text-fill: -jc-brass; }
 .search-button .glyph-outline, .search-button .glyph-stroke { -fx-stroke: -jc-brass; }
-/* The days left of the trial, next to the search (§18). */
-.trial-chip {
-  -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -jc-amber;
-  -fx-background-color: derive(-jc-amber, -78%); -fx-background-radius: 10;
-  -fx-border-color: derive(-jc-amber, -45%); -fx-border-radius: 10;
-  -fx-padding: 2 10;
-}
-.trial-chip:hover { -fx-background-color: derive(-jc-amber, -68%); }
-.license-key { -fx-pref-height: 92; }
 
 .context-menu, .tooltip {
   -fx-background-color: #25272d;

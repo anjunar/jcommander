@@ -19,9 +19,8 @@ object ChineseSimplified extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "文件",
@@ -620,25 +619,4 @@ object ChineseSimplified extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "无法将 {from} 移到 {to}: 它们位于不同的共享上",
     i18n"$archive cannot be changed: this archive format is read-only" -> "无法更改 {archive}: 此压缩包格式为只读",
     i18n"$name cannot be renamed here" -> "此处无法重命名 {name}"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "许可证",
-    i18n"Trial version: $days days left" -> "试用版：剩余 {days} 天",
-    i18n"The trial ends on $date." -> "试用期将于 {date} 结束。",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "试用期已结束。请输入许可证密钥以继续使用 JCommander。",
-    i18n"Licensed to $name" -> "授权给 {name}",
-    i18n"License number: $id" -> "许可证编号：{id}",
-    i18n"Valid until $date" -> "有效期至 {date}",
-    i18n"This copy was built for this license." -> "此副本是为此许可证构建的。",
-    i18n"Version $version · build $build" -> "版本 {version} · 构建 {build}",
-    i18n"License key" -> "许可证密钥",
-    i18n"Paste the license key from your purchase here." -> "请在此粘贴购买时获得的许可证密钥。",
-    i18n"Activate" -> "激活",
-    i18n"Buy license" -> "购买许可证",
-    i18n"This is not a valid license key." -> "这不是有效的许可证密钥。",
-    i18n"This license expired on $date." -> "此许可证已于 {date} 过期。",
-    i18n"This license key has been revoked." -> "此许可证密钥已被吊销。",
-    i18n"Thank you! JCommander is now licensed to $name." -> "谢谢！JCommander 现已授权给 {name}。"
   )

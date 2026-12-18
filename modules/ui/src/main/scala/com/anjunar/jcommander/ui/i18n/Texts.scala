@@ -307,7 +307,6 @@ object Texts:
     case "app.settings"             => Some(i18n"Settings")
     case "app.quit"                 => Some(i18n"Quit")
     case "app.commandPalette"       => Some(i18n"Command palette …")
-    case "app.license"              => Some(i18n"License")
     case "entry.open"               => Some(i18n"Open")
     case "entry.enterFolder"        => Some(i18n"Enter folder")
     case "nav.parent"               => Some(i18n"Parent folder")

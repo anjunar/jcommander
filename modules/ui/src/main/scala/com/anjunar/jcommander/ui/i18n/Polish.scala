@@ -19,9 +19,8 @@ object Polish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Plik",
@@ -620,25 +619,4 @@ object Polish extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "Nie można przenieść {from} do {to}: leżą w różnych udziałach",
     i18n"$archive cannot be changed: this archive format is read-only" -> "Nie można zmienić {archive}: ten format archiwum jest tylko do odczytu",
     i18n"$name cannot be renamed here" -> "Tutaj nie można zmienić nazwy {name}"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Licencja",
-    i18n"Trial version: $days days left" -> "Wersja próbna: {days|pozostał # dzień|pozostały # dni|pozostało # dni}",
-    i18n"The trial ends on $date." -> "Okres próbny kończy się {date}.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "Okres próbny dobiegł końca. Wprowadź klucz licencyjny, aby dalej korzystać z JCommandera.",
-    i18n"Licensed to $name" -> "Licencja dla: {name}",
-    i18n"License number: $id" -> "Numer licencji: {id}",
-    i18n"Valid until $date" -> "Ważna do {date}",
-    i18n"This copy was built for this license." -> "Ta kopia została zbudowana dla tej licencji.",
-    i18n"Version $version · build $build" -> "Wersja {version} · kompilacja {build}",
-    i18n"License key" -> "Klucz licencyjny",
-    i18n"Paste the license key from your purchase here." -> "Wklej tutaj klucz licencyjny otrzymany przy zakupie.",
-    i18n"Activate" -> "Aktywuj",
-    i18n"Buy license" -> "Kup licencję",
-    i18n"This is not a valid license key." -> "To nie jest prawidłowy klucz licencyjny.",
-    i18n"This license expired on $date." -> "Ta licencja wygasła {date}.",
-    i18n"This license key has been revoked." -> "Ten klucz licencyjny został unieważniony.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Dziękujemy! JCommander ma teraz licencję dla: {name}."
   )

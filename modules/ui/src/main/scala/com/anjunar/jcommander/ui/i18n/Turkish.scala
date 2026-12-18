@@ -19,9 +19,8 @@ object Turkish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Dosya",
@@ -620,25 +619,4 @@ object Turkish extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from} → {to} taşınamaz: farklı paylaşımlarda bulunuyorlar",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} değiştirilemez: bu arşiv biçimi salt okunur",
     i18n"$name cannot be renamed here" -> "{name} burada yeniden adlandırılamaz"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Lisans",
-    i18n"Trial version: $days days left" -> "Deneme sürümü: {days} gün kaldı",
-    i18n"The trial ends on $date." -> "Deneme süresi {date} tarihinde sona eriyor.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "Deneme süresi sona erdi. JCommander’ı kullanmaya devam etmek için bir lisans anahtarı girin.",
-    i18n"Licensed to $name" -> "Lisans sahibi: {name}",
-    i18n"License number: $id" -> "Lisans numarası: {id}",
-    i18n"Valid until $date" -> "Son geçerlilik tarihi: {date}",
-    i18n"This copy was built for this license." -> "Bu kopya bu lisans için derlendi.",
-    i18n"Version $version · build $build" -> "Sürüm {version} · derleme {build}",
-    i18n"License key" -> "Lisans anahtarı",
-    i18n"Paste the license key from your purchase here." -> "Satın aldığınız lisans anahtarını buraya yapıştırın.",
-    i18n"Activate" -> "Etkinleştir",
-    i18n"Buy license" -> "Lisans satın al",
-    i18n"This is not a valid license key." -> "Bu geçerli bir lisans anahtarı değil.",
-    i18n"This license expired on $date." -> "Bu lisansın süresi {date} tarihinde doldu.",
-    i18n"This license key has been revoked." -> "Bu lisans anahtarı iptal edildi.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Teşekkürler! JCommander artık {name} adına lisanslı."
   )

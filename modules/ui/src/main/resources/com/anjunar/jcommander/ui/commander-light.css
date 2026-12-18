@@ -47,8 +47,6 @@
 .keycap, .search-button .keycap { -fx-text-fill: #7a5119; -fx-background-color: #ebe4d7; -fx-border-color: #c8b699; }
 #command-bar .modifier-chip:on { -fx-text-fill: #ffffff; }
 .target-chip { -fx-background-color: #f6ecdc; -fx-border-color: #dcc39c; }
-.trial-chip { -fx-background-color: #f8ead2; -fx-border-color: #e0c08e; }
-.trial-chip:hover { -fx-background-color: #f2dfbf; }
 .context-menu, .tooltip { -fx-background-color: #ffffff; -fx-border-color: #c6ccd9; }
 .list-cell:filled:selected { -fx-background-color: #ece3d4; }
 .glyph-outline, .glyph-stroke { -fx-stroke: #5f6675; }

@@ -19,9 +19,8 @@ object Korean extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "파일",
@@ -620,25 +619,4 @@ object Korean extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from}을(를) {to}(으)로 옮길 수 없습니다: 서로 다른 공유에 있습니다",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive}은(는) 변경할 수 없습니다: 이 압축 형식은 읽기 전용입니다",
     i18n"$name cannot be renamed here" -> "여기서는 {name}의 이름을 바꿀 수 없습니다"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "라이선스",
-    i18n"Trial version: $days days left" -> "체험판: {days}일 남음",
-    i18n"The trial ends on $date." -> "체험 기간은 {date}에 끝납니다.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "체험 기간이 끝났습니다. JCommander를 계속 사용하려면 라이선스 키를 입력하세요.",
-    i18n"Licensed to $name" -> "라이선스 사용자: {name}",
-    i18n"License number: $id" -> "라이선스 번호: {id}",
-    i18n"Valid until $date" -> "유효 기간: {date}까지",
-    i18n"This copy was built for this license." -> "이 사본은 이 라이선스용으로 빌드되었습니다.",
-    i18n"Version $version · build $build" -> "버전 {version} · 빌드 {build}",
-    i18n"License key" -> "라이선스 키",
-    i18n"Paste the license key from your purchase here." -> "구매 시 받은 라이선스 키를 여기에 붙여 넣으세요.",
-    i18n"Activate" -> "활성화",
-    i18n"Buy license" -> "라이선스 구매",
-    i18n"This is not a valid license key." -> "유효한 라이선스 키가 아닙니다.",
-    i18n"This license expired on $date." -> "이 라이선스는 {date}에 만료되었습니다.",
-    i18n"This license key has been revoked." -> "이 라이선스 키는 취소되었습니다.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "감사합니다! 이제 JCommander가 {name}에게 라이선스되었습니다."
   )

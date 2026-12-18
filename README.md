@@ -88,24 +88,6 @@ Der Build legt die DLL unter `target/native/windows-x64` ab. Beim Start über sb
 | F9 / F10 | Externes Terminal im aktuellen Ordner öffnen, beenden |
 | Strg+D | Favoriten öffnen |
 
-## Lizenz
-
-JCommander läuft 30 Tage als Testversion; der Fensterkopf zeigt die verbleibenden Tage. Danach fragt das Programm beim Start nach einem Lizenzschlüssel. **Datei → Lizenz** zeigt den Status, nimmt einen Schlüssel an und nennt Version und Build. Ein persönlicher Build trägt die Lizenz seines Käufers bereits in sich und startet lizenziert. Geprüft wird offline, ohne Verbindung zum Shop.
-
-Schlüssel und persönliche Builds stellt der Verkäufer mit `licenseTool` aus; Format, Ablageorte und Befehle stehen in [ARCHITECTURE.md §18](ARCHITECTURE.md#18-lizenzierung).
-
-```powershell
-sbt --server "licenseTool/run issue --name \"Anna Muster\" --email anna@example.org"
-```
-
-```powershell
-sbt --server nativeImage "licenseTool/run personalize --name \"Anna Muster\" --email anna@example.org"
-```
-
-```powershell
-sbt --server "licenseTool/run inspect target/customers/<Lizenznummer>/image/JCommander.exe"
-```
-
 ## Prüfung
 
 ```powershell

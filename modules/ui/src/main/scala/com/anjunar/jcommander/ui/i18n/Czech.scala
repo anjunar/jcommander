@@ -19,9 +19,8 @@ object Czech extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Soubor",
@@ -620,25 +619,4 @@ object Czech extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from} nelze přesunout do {to}: leží na různých sdílených složkách",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} nelze změnit: tento formát archivu je jen pro čtení",
     i18n"$name cannot be renamed here" -> "{name} zde nelze přejmenovat"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Licence",
-    i18n"Trial version: $days days left" -> "Zkušební verze: {days|zbývá # den|zbývají # dny|zbývá # dní}",
-    i18n"The trial ends on $date." -> "Zkušební doba končí {date}.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "Zkušební doba skončila. Pro další používání JCommanderu zadejte licenční klíč.",
-    i18n"Licensed to $name" -> "Licencováno pro: {name}",
-    i18n"License number: $id" -> "Číslo licence: {id}",
-    i18n"Valid until $date" -> "Platí do {date}",
-    i18n"This copy was built for this license." -> "Tato kopie byla sestavena pro tuto licenci.",
-    i18n"Version $version · build $build" -> "Verze {version} · sestavení {build}",
-    i18n"License key" -> "Licenční klíč",
-    i18n"Paste the license key from your purchase here." -> "Sem vložte licenční klíč z nákupu.",
-    i18n"Activate" -> "Aktivovat",
-    i18n"Buy license" -> "Koupit licenci",
-    i18n"This is not a valid license key." -> "Toto není platný licenční klíč.",
-    i18n"This license expired on $date." -> "Platnost této licence skončila {date}.",
-    i18n"This license key has been revoked." -> "Tento licenční klíč byl zneplatněn.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Děkujeme! JCommander je nyní licencován pro: {name}."
   )

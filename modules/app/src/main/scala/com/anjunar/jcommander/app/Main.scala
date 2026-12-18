@@ -2,14 +2,10 @@ package com.anjunar.jcommander.app
 
 import scala.util.Using
 
-import javafx.application.Platform
-
 import com.anjunar.jcommander.core.{
   CommandRegistry,
   JobManager,
   Keymap,
-  LicenseCommands,
-  LicenseService,
   MountManager,
   PlatformIntegration,
   Tasks,
@@ -59,14 +55,9 @@ object Main:
             container.select[ViewRenderers].get,
             jobs,
             container.select[Interaction].get,
-            container.select[CommanderWindows].get,
-            container.select[LicenseService].get
+            container.select[CommanderWindows].get
           )
-          val window = new CommanderWindow(workspace.windows(0), services)
-          // Once the window shows: with the trial over, the license dialog comes before anything else (§18).
-          val licenses = container.select[LicenseCommands].get
-          Platform.runLater(() => licenses.checkOnStartup(workspace))
-          window
+          new CommanderWindow(workspace.windows(0), services)
         }
       finally
         try integration.close()

@@ -27,7 +27,6 @@ object English extends Translation:
   private val differences = ()
   private val blocks, changed, deleted, inserted = ()
   private val done, total, failed, algorithm = ()
-  private val days = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = Seq(
     i18n"Loading… $count entries so far" -> "Loading… {count|# entry|# entries} so far",
@@ -68,7 +67,6 @@ object English extends Translation:
     i18n"All $count files are intact" -> "{count|The file is|All # files are} intact",
     i18n"$count files hashed, $failed could not be read" -> "{count|# file|# files} hashed, {failed} could not be read",
     i18n"$count files hashed with $algorithm" -> "{count|# file|# files} hashed with {algorithm}",
-    i18n"Trial version: $days days left" -> "Trial version: {days|# day|# days} left",
     // Key names as English keyboards print them.
     i18nc"Delete"("key") -> "Del",
     i18nc"Insert"("key") -> "Ins",

@@ -19,9 +19,8 @@ object Japanese extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "ファイル",
@@ -620,25 +619,4 @@ object Japanese extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from} を {to} に移動できません: 異なる共有上にあります",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} は変更できません: このアーカイブ形式は読み取り専用です",
     i18n"$name cannot be renamed here" -> "ここでは {name} の名前を変更できません"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "ライセンス",
-    i18n"Trial version: $days days left" -> "試用版: 残り {days} 日",
-    i18n"The trial ends on $date." -> "試用期間は {date} に終了します。",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "試用期間が終了しました。JCommander を引き続き使用するには、ライセンスキーを入力してください。",
-    i18n"Licensed to $name" -> "ライセンス所有者: {name}",
-    i18n"License number: $id" -> "ライセンス番号: {id}",
-    i18n"Valid until $date" -> "有効期限: {date}",
-    i18n"This copy was built for this license." -> "このコピーはこのライセンス用にビルドされました。",
-    i18n"Version $version · build $build" -> "バージョン {version} · ビルド {build}",
-    i18n"License key" -> "ライセンスキー",
-    i18n"Paste the license key from your purchase here." -> "購入時に受け取ったライセンスキーをここに貼り付けてください。",
-    i18n"Activate" -> "有効化",
-    i18n"Buy license" -> "ライセンスを購入",
-    i18n"This is not a valid license key." -> "有効なライセンスキーではありません。",
-    i18n"This license expired on $date." -> "このライセンスは {date} に期限切れになりました。",
-    i18n"This license key has been revoked." -> "このライセンスキーは無効化されています。",
-    i18n"Thank you! JCommander is now licensed to $name." -> "ありがとうございます。JCommander は {name} にライセンスされました。"
   )

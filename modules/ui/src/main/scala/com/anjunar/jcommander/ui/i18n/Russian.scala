@@ -19,9 +19,8 @@ object Russian extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Файл",
@@ -620,25 +619,4 @@ object Russian extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "Нельзя переместить {from} в {to}: они находятся на разных общих ресурсах",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} нельзя изменить: этот формат архива только для чтения",
     i18n"$name cannot be renamed here" -> "{name} здесь нельзя переименовать"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Лицензия",
-    i18n"Trial version: $days days left" -> "Пробная версия: {days|остался # день|осталось # дня|осталось # дней}",
-    i18n"The trial ends on $date." -> "Пробный период заканчивается {date}.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "Пробный период закончился. Чтобы продолжить пользоваться JCommander, введите лицензионный ключ.",
-    i18n"Licensed to $name" -> "Лицензия выдана: {name}",
-    i18n"License number: $id" -> "Номер лицензии: {id}",
-    i18n"Valid until $date" -> "Действует до {date}",
-    i18n"This copy was built for this license." -> "Эта копия собрана для этой лицензии.",
-    i18n"Version $version · build $build" -> "Версия {version} · сборка {build}",
-    i18n"License key" -> "Лицензионный ключ",
-    i18n"Paste the license key from your purchase here." -> "Вставьте сюда лицензионный ключ, полученный при покупке.",
-    i18n"Activate" -> "Активировать",
-    i18n"Buy license" -> "Купить лицензию",
-    i18n"This is not a valid license key." -> "Это недействительный лицензионный ключ.",
-    i18n"This license expired on $date." -> "Срок действия этой лицензии истёк {date}.",
-    i18n"This license key has been revoked." -> "Этот лицензионный ключ отозван.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Спасибо! Теперь JCommander лицензирован на имя {name}."
   )

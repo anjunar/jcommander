@@ -13,9 +13,7 @@ import javafx.scene.input.{KeyEvent, MouseEvent}
 import javafx.scene.layout.{Priority, Region}
 import scala.annotation.tailrec
 
-import com.anjunar.jcommander.core.{CommandRegistry, DisplayMode, HasDisplayMode, JobManager, Keymap, LicenseService, QuickSearchable, Sortable, Workspace}
-import com.anjunar.jcommander.licensing.LicenseStatus
-import com.anjunar.scalaee.ui.i18n.I18n.named
+import com.anjunar.jcommander.core.{CommandRegistry, DisplayMode, HasDisplayMode, JobManager, Keymap, QuickSearchable, Sortable, Workspace}
 import com.anjunar.jcommander.domain.{Message, SortKey}
 import com.anjunar.jcommander.spi.Interaction
 import com.anjunar.jcommander.state.{LayoutNode, PanelLayout, SplitLayout, SplitOrientation, StateStore, WindowState}
@@ -61,8 +59,7 @@ final case class CommanderServices(
     renderers: ViewRenderers,
     jobs: JobManager,
     interaction: Interaction,
-    windows: CommanderWindows,
-    license: LicenseService
+    windows: CommanderWindows
 ):
   def action(id: String, showShortcut: Boolean = false)(using AbstractComponent, I18nRuntime): Action =
     val title = Texts.command(id).text
@@ -264,7 +261,7 @@ final class CommanderWindow(state: WindowState, services: CommanderServices, pri
           commandMenu(i18n"File", "entry.open", "file.view", "file.edit", "-", "edit.undo", "-", "file.rename", "file.multiRename", "file.copy",
             "file.copyAs", "file.move", "file.makeDirectory", "file.newFile", "-", "clipboard.copy", "clipboard.cut",
             "clipboard.paste", "-", "file.trash", "file.delete", "-", "archive.pack", "archive.unpack", "-",
-            "file.properties", "file.contextMenu", "-", "app.settings", "app.license", "app.quit")
+            "file.properties", "file.contextMenu", "-", "app.settings", "app.quit")
           commandMenu(i18n"Mark", "mark.toggle", "mark.invert", "mark.all", "-", "mark.byPattern", "mark.unmarkByPattern", "-", "compare.mark")
           commandMenu(i18n"Navigate", "nav.back", "nav.forward", "nav.parent", "nav.root", "view.refresh", "-", "panel.roots.left",
             "panel.roots.right", "favorites.show", "remote.connect", "-", "terminal.open", "terminal.focus",
@@ -279,30 +276,8 @@ final class CommanderWindow(state: WindowState, services: CommanderServices, pri
         }
       }
       headerEnd {
-        trialChip()
         searchButton()
       }
-    }
-
-  /** During the trial the days left, opening the license dialog (§18); gone once licensed. */
-  private def trialChip()(using AbstractComponent, I18nRuntime): Unit =
-    val status = services.license.status
-    val days = computed {
-      status() match
-        case LicenseStatus.Trial(left, _) => Some(left)
-        case _                            => None
-    }
-    val title = computed {
-      days() match
-        case Some(left) => i18n"Trial version: ${named("days", left)} days left".text()
-        case None       => ""
-    }
-    button(Action(title) { commands.execute("app.license") }) { chip ?=>
-      addClass("trial-chip")
-      focusTraversable = false
-      minWidth = Region.USE_PREF_SIZE
-      visibleAndManaged = computed { days().isDefined }.asObservable
-      ()
     }
 
   private def searchButton()(using AbstractComponent, I18nRuntime): Unit =

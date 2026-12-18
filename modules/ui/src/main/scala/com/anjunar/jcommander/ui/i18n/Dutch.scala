@@ -19,9 +19,8 @@ object Dutch extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Bestand",
@@ -620,25 +619,4 @@ object Dutch extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from} kan niet naar {to} worden verplaatst: ze staan op verschillende shares",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} kan niet worden gewijzigd: deze archiefindeling is alleen-lezen",
     i18n"$name cannot be renamed here" -> "{name} kan hier niet worden hernoemd"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Licentie",
-    i18n"Trial version: $days days left" -> "Proefversie: nog {days|# dag|# dagen}",
-    i18n"The trial ends on $date." -> "De proefperiode eindigt op {date}.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "De proefperiode is afgelopen. Voer een licentiesleutel in om JCommander te blijven gebruiken.",
-    i18n"Licensed to $name" -> "Gelicentieerd aan {name}",
-    i18n"License number: $id" -> "Licentienummer: {id}",
-    i18n"Valid until $date" -> "Geldig tot {date}",
-    i18n"This copy was built for this license." -> "Deze kopie is voor deze licentie gebouwd.",
-    i18n"Version $version · build $build" -> "Versie {version} · build {build}",
-    i18n"License key" -> "Licentiesleutel",
-    i18n"Paste the license key from your purchase here." -> "Plak hier de licentiesleutel van je aankoop.",
-    i18n"Activate" -> "Activeren",
-    i18n"Buy license" -> "Licentie kopen",
-    i18n"This is not a valid license key." -> "Dit is geen geldige licentiesleutel.",
-    i18n"This license expired on $date." -> "Deze licentie is verlopen op {date}.",
-    i18n"This license key has been revoked." -> "Deze licentiesleutel is ingetrokken.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Bedankt! JCommander is nu gelicentieerd aan {name}."
   )

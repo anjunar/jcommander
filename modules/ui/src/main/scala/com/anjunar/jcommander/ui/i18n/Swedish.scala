@@ -19,9 +19,8 @@ object Swedish extends Translation:
       placeholder, reason, removals, right, rightBytes, row, rows, scheme, seconds, sep, shown, size,
       target, time, to, total, user = ()
 
-  private val build, days, id, version = ()
 
-  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4 ++ licensing
+  override val entries: Seq[(RuntimeMessage, String)] = part1 ++ part2 ++ part3 ++ part4
 
   private def part1: Seq[(RuntimeMessage, String)] = Seq(
     i18n"File" -> "Arkiv",
@@ -620,25 +619,4 @@ object Swedish extends Translation:
     i18n"$from cannot be moved to $to: they lie on different shares" -> "{from} kan inte flyttas till {to}: de ligger på olika resurser",
     i18n"$archive cannot be changed: this archive format is read-only" -> "{archive} kan inte ändras: det här arkivformatet är skrivskyddat",
     i18n"$name cannot be renamed here" -> "{name} kan inte byta namn här"
-  )
-
-  /** Trial and license (§18). */
-  private def licensing: Seq[(RuntimeMessage, String)] = Seq(
-    i18n"License" -> "Licens",
-    i18n"Trial version: $days days left" -> "Testversion: {days|# dag|# dagar} kvar",
-    i18n"The trial ends on $date." -> "Testperioden slutar den {date}.",
-    i18n"The trial period has ended. Enter a license key to keep using JCommander." -> "Testperioden är slut. Ange en licensnyckel för att fortsätta använda JCommander.",
-    i18n"Licensed to $name" -> "Licensierad till {name}",
-    i18n"License number: $id" -> "Licensnummer: {id}",
-    i18n"Valid until $date" -> "Giltig till {date}",
-    i18n"This copy was built for this license." -> "Den här kopian byggdes för den här licensen.",
-    i18n"Version $version · build $build" -> "Version {version} · bygge {build}",
-    i18n"License key" -> "Licensnyckel",
-    i18n"Paste the license key from your purchase here." -> "Klistra in licensnyckeln från ditt köp här.",
-    i18n"Activate" -> "Aktivera",
-    i18n"Buy license" -> "Köp licens",
-    i18n"This is not a valid license key." -> "Det här är ingen giltig licensnyckel.",
-    i18n"This license expired on $date." -> "Den här licensen gick ut den {date}.",
-    i18n"This license key has been revoked." -> "Den här licensnyckeln har återkallats.",
-    i18n"Thank you! JCommander is now licensed to $name." -> "Tack! JCommander är nu licensierat till {name}."
   )

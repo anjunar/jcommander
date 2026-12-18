@@ -29,7 +29,6 @@ lazy val nativeImage        = taskKey[File]("Build the GraalVM native executable
 lazy val buildWindowsNative = taskKey[File]("Build the Windows x64 native library with CMake")
 lazy val nativeImageSmoke   = taskKey[Unit]("Build the native image and run its smoke test (§14)")
 lazy val installer          = taskKey[Seq[File]]("Build the installer of this system from the native image: MSI (WiX 7), DMG or DEB/RPM (§13)")
-lazy val customerInstaller  = inputKey[Seq[File]]("Build the installer of one buyer from the personal build in target/customers/<license number> (§18)")
 
 /** A tool of the JDK that runs sbt (`native-image`), with the Windows suffix if needed. */
 def jdkTool(javaHome: Option[File], name: String): String = {
@@ -118,66 +117,9 @@ lazy val state = project
     )
   )
 
-/** `JCommander --smoke-test` of a native executable (§13 "Rauchtest"), in a temporary folder. */
-def smokeTest(executable: File): Unit = {
-  val folder = IO.createTemporaryDirectory
-  try {
-    val exit = scala.sys.process.Process(
-      Seq(executable.getAbsolutePath, "--smoke-test", folder.getAbsolutePath),
-      executable.getParentFile
-    ).!
-    if (exit != 0) sys.error(s"The smoke test of $executable failed with code $exit")
-  } finally IO.delete(folder)
-}
-
-// --- Licensing (§18): trial, signed license keys, the stamp of a personal build. JDK only: no JavaFX, no CDI ---
-
-/** `build.properties` of the licensing module: version, commit and time of this build (BuildInfo, the build ID). */
-def buildInfo(base: File, version: String, target: File): File = {
-  def git(args: String*): Option[String] =
-    try {
-      val out = scala.sys.process.Process("git" +: args, base).!!(scala.sys.process.ProcessLogger(_ => ()))
-      Some(out.trim)
-    } catch { case _: Exception => None }
-  val commit = git("rev-parse", "--short=12", "HEAD").filter(_.nonEmpty).getOrElse("unknown")
-  val dirty  = git("status", "--porcelain", "--untracked-files=no").exists(_.nonEmpty)
-  val built  = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-    .format(java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC))
-  val file   = target / "com" / "anjunar" / "jcommander" / "licensing" / "build.properties"
-  IO.write(file, s"version=$version\ncommit=$commit${if (dirty) "-dirty" else ""}\nbuilt=$built\n")
-  file
-}
-
-lazy val licensing = project
-  .in(file("modules/licensing"))
-  .settings(commonSettings)
-  .settings(
-    name := "jcommander-licensing",
-    libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test,
-    Compile / resourceGenerators += Def.task {
-      Def.uncached(Seq(buildInfo((ThisBuild / baseDirectory).value, version.value, (Compile / resourceManaged).value)))
-    }.taskValue
-  )
-
-/** Issues license keys and stamps personal builds (§18): run by the seller with `sbt licenseTool/run`, never shipped. */
-lazy val licenseTool = project
-  .in(file("modules/license-tool"))
-  .dependsOn(licensing)
-  .settings(commonSettings)
-  .settings(
-    name                  := "jcommander-license-tool",
-    publish / skip        := true,
-    Compile / run / fork  := true,
-    // Paths on the command line are taken from the repository root, as typed there.
-    Compile / run / baseDirectory := (ThisBuild / baseDirectory).value,
-    Compile / run / javaOptions += "-Djcommander.licenseProperties=" +
-      ((licensing / Compile / resourceDirectory).value / "com" / "anjunar" / "jcommander" / "licensing" / "license.properties").getAbsolutePath,
-    libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test
-  )
-
 lazy val core = project
   .in(file("modules/core"))
-  .dependsOn(spi, state, licensing, spiTestkit % Test)
+  .dependsOn(spi, state, spiTestkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
   .settings(cdiLibrarySettings)
   .settings(
@@ -399,9 +341,6 @@ lazy val app = {
     // load earlier (other suites, the startup test looking for the window), so it is on from the start there.
     Test / javaOptions ++= Seq("-Djavafx.enablePreview=true", "-Djavafx.suppressPreviewWarning=true"),
     Test / javaOptions += "-Djcommander.nativeImageLocales=" + nativeImageLocales.mkString(","),
-    // A trial of their own for the tests that start the application, apart from the user's (§18).
-    Test / javaOptions += "-Djcommander.licenseHome=" +
-      ((ThisBuild / baseDirectory).value / "target" / "license-test" / java.util.UUID.randomUUID().toString).getAbsolutePath,
     libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test,
     libraryDependencies ++= Seq(
       "us.hebi.graalvm" % "jfx-static-feature" % "1.1.1"            % NativeImageSupport,
@@ -472,7 +411,6 @@ lazy val app = {
         "com/anjunar/**/*.png",
         "com/anjunar/**/*.svg",
         "com/anjunar/**/*.ttf",
-        "com/anjunar/**/*.properties",
         "META-INF/com/anjunar/scalaee/**"
       )
       IO.write(metadata, globs.map(glob => s"""    {"glob": "$glob"}""").mkString("{\n  \"resources\": [\n", ",\n", "\n  ]\n}\n"))
@@ -480,7 +418,15 @@ lazy val app = {
     }.taskValue,
     // §14 "Native Image": start, listing and one copy through the native engine, without a window.
     nativeImageSmoke := Def.uncached {
-      smokeTest(nativeImage.value)
+      val executable = nativeImage.value
+      val folder     = IO.createTemporaryDirectory
+      try {
+        val exit = scala.sys.process.Process(
+          Seq(executable.getAbsolutePath, "--smoke-test", folder.getAbsolutePath),
+          executable.getParentFile
+        ).!
+        if (exit != 0) sys.error(s"The smoke test of the native image failed with code $exit")
+      } finally IO.delete(folder)
     },
     // §13 "Installer": the installer of the build system from the native image, after its smoke test passed: an MSI
     // with WiX 7 on Windows, a DMG on macOS, DEB and/or RPM on Linux (project/Installers.scala). In target/installer.
@@ -494,21 +440,6 @@ lazy val app = {
         (ThisBuild / baseDirectory).value / "target" / "installer",
         streams.value.log
       )
-    },
-    // §18 "Persönlicher Build": the installer of one buyer from target/customers/<license number>/image, which
-    // `licenseTool/run personalize` stamped with the buyer's license. Does not rebuild the native image.
-    customerInstaller := {
-      val number = Def.spaceDelimited("<license number>").parsed.headOption
-        .getOrElse(sys.error("Usage: customerInstaller <license number> (a folder in target/customers)"))
-      val base   = (ThisBuild / baseDirectory).value
-      val folder = base / "target" / "customers" / number
-      if (!(folder / "image").isDirectory)
-        sys.error(s"No personal build in ${folder / "image"}: run licenseTool/run personalize first")
-      // The stamped executable must start, and its stamp must open with the public key it carries.
-      val executable = Seq("JCommander.exe", "JCommander").map(folder / "image" / _).find(_.isFile)
-        .getOrElse(sys.error(s"No JCommander executable in ${folder / "image"}"))
-      smokeTest(executable)
-      Installers.build(base, folder / "image", version.value, folder / "installer", streams.value.log)
     }
   )
   // The platform module of the build system joins the portable one (§3 "Plattformmodule wählt der Build").
@@ -525,8 +456,6 @@ lazy val root = {
     spi,
     spiTestkit,
     state,
-    licensing,
-    licenseTool,
     core,
     presentation,
     vfsLocal,
@@ -551,8 +480,6 @@ lazy val root = {
     nativeImageSmoke / aggregate := false,
     installer      := (app / installer).value,
     installer / aggregate := false,
-    customerInstaller := (app / customerInstaller).evaluated,
-    customerInstaller / aggregate := false,
     buildWindowsNative / aggregate := false,
     buildWindowsNative := (platformWindows / buildWindowsNative).value
   )
