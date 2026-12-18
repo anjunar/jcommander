@@ -1,90 +1,90 @@
 # JCommander
 
-Dateimanager mit zwei Panels in Scala 3 und JavaFX für Windows, Linux und macOS. Als Vorlage dient RCommander. Aufbau und Entscheidungen stehen in [ARCHITECTURE.md](ARCHITECTURE.md), der Arbeitsstand in [HANDOVER.md](HANDOVER.md).
+A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and JavaFX. It is modelled on RCommander. The design and its decisions are described in [ARCHITECTURE.md](ARCHITECTURE.md), the state of the work in [HANDOVER.md](HANDOVER.md) (both in German).
 
-Entwickelt und geprüft wird bisher unter Windows x64. Die Backends für Linux und macOS sind gebaut, das Native Image und die Installer sind dort aber noch nicht erprobt.
+So far, JCommander is developed and tested on Windows x64. The Linux packages are built and pass the smoke test, but nobody has tested the user interface there by hand yet. The macOS installer has not been tried yet.
 
-## Funktionen
+## Features
 
-**Panels und Ansichten.** Jedes Panel hat eigene Tabs, Pfade, Sortierungen, Cursor und Markierungen. Neben der Tabelle gibt es Kurzansicht, Miniaturansicht, Verzeichnisbaum, Info und Schnellansicht. Fenstergröße, Panel-Layout und Tabs werden in `config.json` gespeichert. Offene Ordner zeigen Änderungen am Dateisystem automatisch an.
+**Panels and views.** Each panel has its own tabs, paths, sort orders, cursor and marks. Besides the table there are a brief view, thumbnails, a folder tree, an info view and a quick view. Window size, panel layout and tabs are stored in `config.json`. Open folders show changes in the file system automatically.
 
-**Dateioperationen.** Sie laufen nacheinander in einer Auftragswarteschlange. Im Hauptfenster lassen sich laufende Aufträge pausieren und abbrechen. Bei Konflikten können Ordner zusammengeführt und Entscheidungen für weitere gleichartige Einträge im selben Auftrag übernommen werden. Umbenennen, Verschieben und Löschen in den Papierkorb lassen sich rückgängig machen, Letzteres nur, wenn der Papierkorb des Systems das Wiederherstellen erlaubt.
+**File operations.** They run one after another in a job queue. Running jobs can be paused and cancelled in the main window. On conflicts, folders can be merged, and a decision can be applied to further entries of the same kind in the same job. Renaming, moving and moving to the trash can be undone, the last of these only if the system's trash supports restoring.
 
-**Drag & Drop.** Dateien lassen sich zwischen Panels oder auf einen Ordner ziehen. Markierte Einträge werden gemeinsam gezogen, wenn der Zug auf einem markierten Eintrag beginnt. Das Ablegen ruft dieselben Kopier- und Verschiebeaufträge wie die Tastatur auf. Unter Windows erzwingt Strg eine Kopie und Umschalt das Verschieben zwischen JCommander-Panels oder Ordnern. Dateien aus externen Anwendungen werden beim Ablegen in JCommander kopiert.
+**Drag and drop.** Files can be dragged between panels or onto a folder. Marked entries are dragged together if the drag starts on a marked entry. Dropping starts the same copy and move jobs as the keyboard. On Windows, Ctrl forces a copy and Shift forces a move between JCommander panels or folders. Files from other applications are copied when dropped into JCommander.
 
-**Betrachter (F3) und Schnellansicht (Strg+Q).** Sie zeigen Text und Hex auch bei sehr großen Dateien, außerdem Bilder, CSV/TSV als Tabelle, JSON, YAML, TOML und XML als Baum, Markdown und HTML als Vorschau, Code mit Syntaxhervorhebung und Word-Dokumente nur zum Lesen.
+**Viewer (F3) and quick view (Ctrl+Q).** They show text and hex even for very large files, as well as images, CSV/TSV as a table, JSON, YAML, TOML and XML as a tree, Markdown and HTML as a preview, code with syntax highlighting, and Word documents read-only.
 
-**Editor (F4).** Word-Dokumente (.docx, .dotx) und Markdown-Dateien öffnen sich in einem eigenen Editor, alle anderen Dateien im Texteditor. Kann ein Word-Dokument nicht vollständig erhalten werden, fragt JCommander vor dem Speichern. Den Namen für Kommentare und Änderungen legen die Einstellungen fest. Der Editor stammt aus dem Schwesterprojekt `scala-ee-ui-ember`.
+**Editor (F4).** Word documents (.docx, .dotx) and Markdown files open in an editor of their own, all other files in the text editor. If a Word document cannot be preserved completely, JCommander asks before saving. The name used for comments and changes is defined in the settings. The editor comes from the sister project `scala-ee-ui-ember`.
 
-**Archive.** Sie lassen sich wie Ordner betreten, auch verschachtelt. ZIP, 7z, TAR und TAR.GZ werden gelesen und geschrieben, verschlüsselte ZIP- und 7z-Archive nicht geändert. TAR.BZ2, TAR.XZ, ISO und RAR 4 werden nur gelesen. RAR 5 wird nicht unterstützt. Alt+F5 packt in ein neues Archiv, Alt+F9 entpackt.
+**Archives.** They can be entered like folders, even when nested. ZIP, 7z, TAR and TAR.GZ can be read and written, but encrypted ZIP and 7z archives cannot be changed. TAR.BZ2, TAR.XZ, ISO and RAR 4 are read-only. RAR 5 is not supported. Alt+F5 packs into a new archive, Alt+F9 unpacks.
 
-**Server.** F11 verbindet mit SFTP, WebDAV, S3 und SMB. Verbindungen werden als Profile gespeichert. Passwörter stehen nicht in `config.json`, sondern im Geheimnisspeicher des Systems, sofern es einen gibt. Unbekannte Host-Keys und TLS-Zertifikate, denen das System nicht traut, müssen bestätigt werden.
+**Servers.** F11 connects to SFTP, WebDAV, S3 and SMB. Connections are saved as profiles. Passwords are not kept in `config.json` but in the system's secret store, if there is one. Unknown host keys, and TLS certificates the system does not trust, have to be confirmed.
 
-**Dateisuche (Alt+F7).** Gesucht wird nach Name (Glob oder Regex), Inhalt, Größe und Datum, auch in Archiven und auf Servern. Treffer erscheinen laufend und lassen sich als Tab öffnen.
+**File search (Alt+F7).** It searches by name (glob or regex), content, size and date, including inside archives and on servers. Results appear as they are found and can be opened as a tab.
 
-**Terminal (F9).** Ein eingebettetes Terminal öffnet sich im aktuellen Ordner. Das Terminal des Systems lässt sich über das Menü starten.
+**Terminal (F9).** An embedded terminal opens in the current folder. The system's own terminal can be started from the menu.
 
-**Weitere Werkzeuge.** Verzeichnisse vergleichen und abgleichen, zwei Dateien vergleichen, mehrere Dateien umbenennen, Prüfsummen berechnen und prüfen, eigene Programme einbinden.
+**More tools.** Compare and synchronize folders, compare two files, rename multiple files, calculate and verify checksums, add your own programs.
 
-**Sprachen.** Die Oberfläche gibt es in 16 Sprachen: Englisch, Deutsch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch (Brasilien), Schwedisch, Türkisch, Tschechisch, Russisch, Ukrainisch, Japanisch, Koreanisch und Chinesisch (vereinfacht). Voreingestellt ist **Systemstandard**: Die Oberfläche folgt der Anzeigesprache des Systems (sonst Englisch). In **F1 → Einstellungen** lässt sich eine feste Sprache wählen.
+**Languages.** The user interface is available in 16 languages: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese (Brazil), Swedish, Turkish, Czech, Russian, Ukrainian, Japanese, Korean and Chinese (simplified). By default it follows the display language of the system, or English if that language is not available. A fixed language can be chosen in the settings (F1).
 
-Die Oberfläche verwendet `scala-ee-ui-javafx`. Scala EE CDI erstellt und verbindet die Dienste, Scala EE Reflection erzeugt beim Build deren Metadaten.
+The user interface is built with `scala-ee-ui-javafx`. Scala EE CDI creates and connects the services, and Scala EE Reflection generates their metadata at build time.
 
-## Start
+## Getting started
 
-Voraussetzungen sind JDK 25, sbt 2 und ein Desktop mit Display. Alle Bibliotheken kommen von Maven Central, darunter `scala-ee-ui` 1.1.1 und Ember 3.5.0. Für das Native Image und die Installer muss das JDK eine GraalVM 25 sein. sbt wird immer mit `--server` aufgerufen, nicht über `sbtn`.
+You need JDK 25, sbt 2 and a desktop with a display. All libraries come from Maven Central, including `scala-ee-ui` 1.1.1 and Ember 3.5.0. The native image and the installers require GraalVM 25 as the JDK. Always call sbt with `--server`, not through `sbtn`.
 
 ```powershell
 sbt --server run
 ```
 
-Optional lassen sich der portable Modus, eine eigene Konfigurationsdatei und beide Startpfade angeben.
+Portable mode, a configuration file of your own and both start paths are optional.
 
 ```powershell
-sbt --server 'run --portable --config C:/Temp/jcommander.json C:/Temp D:/Projekte'
+sbt --server 'run --portable --config C:/Temp/jcommander.json C:/Temp D:/Projects'
 ```
 
-## Plattform-Backends
+## Platform backends
 
-Der Build nimmt neben den portablen Backends die des Systems auf, auf dem er läuft. Im Automatikmodus wählt JCommander die systemeigenen Backends und fällt auf die portablen zurück, wenn eines nicht verfügbar ist. `--portable` verwendet nur die portablen.
+In addition to the portable backends, the build includes those of the system it runs on. In automatic mode, JCommander picks the system's own backends and falls back to the portable ones where one is not available. `--portable` uses only the portable ones.
 
 ### Windows
 
-Unter Windows x64 übernimmt die DLL `jcommander_native.dll` unter anderem Laufwerksinformationen, Verzeichnisüberwachung, Dateiübertragungen, Papierkorb, Rechteerhöhung, Symbole, Kontextmenü, Zwischenablage, Anmeldeinformationen und das eingebettete Terminal. Bei fehlender DLL oder nicht passender ABI wählt der Automatikmodus die portablen Backends.
+On Windows x64, the library `jcommander_native.dll` handles drive information, folder watching, file transfers, the recycle bin, elevation, icons, the context menu, the clipboard, credentials and the embedded terminal, among other things. If the DLL is missing or its ABI does not match, automatic mode picks the portable backends.
 
-Lokale Kopien regulärer Dateien verwenden `CopyFile2` und erhalten auf NTFS auch zusätzliche Datenströme. JCommander stellt die Kopie erst nach erfolgreicher Übertragung am Ziel bereit. Beim Verschieben auf einen anderen Datenträger löscht JCommander die Quelle erst nach erfolgreichem Kopieren. Mit `settings.platform.backends.fileOperations` auf `nio` lässt sich gezielt die portable Dateiübertragung auswählen.
+Local copies of regular files use `CopyFile2`, which also keeps additional data streams on NTFS. JCommander puts the copy in place at the target only after the transfer has succeeded. When moving to another volume, JCommander deletes the source only after the copy has succeeded. Setting `settings.platform.backends.fileOperations` to `nio` selects the portable file transfer.
 
-Mit CMake und einer C++-Toolchain für Windows x64 lässt sich die DLL lokal bauen.
+The DLL can be built locally with CMake and a C++ toolchain for Windows x64.
 
 ```powershell
 sbt --server buildWindowsNative run
 ```
 
-Der Build legt die DLL unter `target/native/windows-x64` ab. Beim Start über sbt wird sie dort gesucht. Eine gepackte Anwendung lädt `jcommander_native.dll` aus dem Verzeichnis der ausführbaren Datei. Eine explizite JDK-System-Property `jcommander.native.library` überschreibt den Pfad. Falls CMake außerhalb von `PATH` liegt, kann die Umgebungsvariable `CMAKE` den Pfad zur ausführbaren Datei angeben.
+The build puts the DLL into `target/native/windows-x64`, which is where a start through sbt looks for it. A packaged application loads `jcommander_native.dll` from the folder of the executable. The JDK system property `jcommander.native.library` overrides the path. If CMake is not on the `PATH`, the environment variable `CMAKE` can hold the path to its executable.
 
-### Linux und macOS
+### Linux and macOS
 
-Beide kommen ohne eigene native Bibliothek aus. Sie steuern Programme des Systems an, zum Beispiel `gio`, `pkexec` und `secret-tool` unter Linux oder `osascript` und `security` unter macOS, oder bleiben im reinen JVM.
+Neither needs a native library of its own. They call programs of the system, for example `gio`, `pkexec` and `secret-tool` on Linux or `osascript` and `security` on macOS, or stay within the JVM.
 
-## Installer
+## Installers
 
-Ausgeliefert wird nur ein Native Image ohne Java-Laufzeit. Native Image kann nicht für ein fremdes System übersetzen, deshalb entsteht jeder Installer auf seinem System.
+JCommander is shipped only as a native image, without a Java runtime. Native Image cannot compile for another system, so each installer is built on its own system.
 
-| Aufruf | Ergebnis |
+| Command | Result |
 | --- | --- |
-| `sbt --server nativeImage` | Programmdatei und Bibliotheken in `target/native-image` |
-| `sbt --server nativeImageSmoke` | Native Image bauen und den Rauchtest ohne Fenster ausführen |
-| `sbt --server installer` | Native Image, Rauchtest und Installer in `target/installer` |
+| `sbt --server nativeImage` | Executable and libraries in `target/native-image` |
+| `sbt --server nativeImageSmoke` | Builds the native image and runs the smoke test without a window |
+| `sbt --server installer` | Native image, smoke test and installer in `target/installer` |
 
-| System | Installer | Zusätzlich nötig |
+| System | Installer | Also required |
 | --- | --- | --- |
-| Windows x64 | MSI | Visual Studio mit C++-Tools für x64, CMake, WiX Toolset 7 mit der Erweiterung `WixToolset.UI.wixext` |
-| macOS | DMG | Xcode-Befehlszeilenwerkzeuge |
-| Linux | DEB und/oder RPM | C-Toolchain, Entwicklungspakete für GTK 3, X11 und OpenGL, `dpkg-deb` und/oder `rpmbuild` |
+| Windows x64 | MSI | Visual Studio with the C++ tools for x64, CMake, WiX Toolset 7 with the extension `WixToolset.UI.wixext` |
+| macOS | DMG | Xcode command line tools |
+| Linux | DEB and/or RPM | C toolchain, development packages for GTK 3, X11 and OpenGL, `dpkg-deb` and/or `rpmbuild` |
 
-Die Paketversion folgt der Version im Build, `-Djcommander.packageVersion=…` überschreibt sie. Die Installer sind nicht mit einem Zertifikat signiert, das DMG nur ad hoc.
+The package version follows the version of the build; `-Djcommander.packageVersion=…` overrides it. The installers are not signed with a certificate, and the DMG is only signed ad hoc.
 
-Der Linux-Build läuft auch in Docker. Das Image unter [packaging/linux](packaging/linux/Dockerfile) bringt GraalVM, sbt und alle Pakete mit. Docker braucht dafür mindestens 12 GB Arbeitsspeicher. DEB und RPM liegen danach in `target/linux/installer`.
+The Linux build also runs in Docker. The image in [packaging/linux](packaging/linux/Dockerfile) contains GraalVM, sbt and all packages. Docker needs at least 12 GB of memory for it. The DEB and RPM end up in `target/linux/installer`.
 
 ```powershell
 docker build -t jcommander-linux-build packaging/linux
@@ -94,56 +94,56 @@ docker build -t jcommander-linux-build packaging/linux
 docker run --rm -v "${PWD}:/src:ro" -v jcommander-linux-cache:/root/.cache -v "${PWD}/target/linux:/out" jcommander-linux-build
 ```
 
-## Bedienung
+## Keyboard
 
-| Taste | Aktion |
+| Key | Action |
 | --- | --- |
-| Tab, Eingabe, ← / → | Panel wechseln, öffnen, zum Elternordner / ins Verzeichnis unter dem Cursor |
-| Alt+← / Alt+→ / Strg+\ | Zurück, vorwärts, zur Wurzel |
-| Strg+T / Strg+W / Strg+Tab | Tab öffnen, schließen oder wechseln |
-| Strg+N / Strg+Umschalt+N | Neues Fenster, Tab in ein neues Fenster verschieben |
-| Alt+F1 / Alt+F2 | Laufwerk oder Wurzel links / rechts wählen |
-| Einfg oder Leertaste / * / Strg+A | Eintrag markieren und weiterrücken, Markierung umkehren, alle markieren |
-| + / − (Ziffernblock) | Nach Muster markieren, Markierung nach Muster aufheben |
-| Strg+F3 bis Strg+F6 | Nach Name, Typ, Datum oder Größe sortieren |
-| Strg+F1 / Strg+F2 / Strg+Umschalt+F1 | Kurzansicht, Tabelle, Miniaturansicht |
-| Strg+F8 / Strg+L / Strg+Q | Verzeichnisbaum, Info, Schnellansicht |
-| Strg+R / Strg+. / Strg+U | Aktualisieren, versteckte Dateien ein- oder ausblenden, Panels tauschen |
-| F1 / Alt+Eingabe | Einstellungen oder Dateieigenschaften öffnen |
-| F2, Eingabe, Escape | In der Namensspalte umbenennen, übernehmen, abbrechen |
-| Strg+M | Mehrere Dateien umbenennen |
-| F3 / F4 | Ansehen, bearbeiten |
-| F5 / Umschalt+F5 / F6 | Kopieren, unter neuem Namen kopieren, verschieben |
-| F7 / Umschalt+F4 | Ordner oder leere Datei erstellen |
-| F8 oder Entf / Umschalt+F8 oder Umschalt+Entf | Papierkorb oder endgültig löschen |
-| Strg+Z | Letztes Umbenennen, Verschieben oder Löschen in den Papierkorb rückgängig machen |
-| Strg+C / Strg+X / Strg+V | Kopieren, ausschneiden, einfügen |
-| Alt+F5 / Alt+F9 | In ein Archiv packen, Archiv entpacken |
-| Alt+F7 oder Strg+Umschalt+F | Dateien suchen |
-| Umschalt+F2 / Strg+Umschalt+F2 / Strg+Umschalt+D | Verzeichnisse abgleichen, Unterschiede markieren, zwei Dateien vergleichen |
-| F9 / Strg+` | Eingebettetes Terminal öffnen, Terminal fokussieren |
-| F11 | Mit einem Server verbinden |
-| Strg+J | Aufträge anzeigen |
-| Strg+D | Favoriten öffnen |
-| Umschalt+F10 | Kontextmenü öffnen |
-| Strg+Umschalt+P | Befehlspalette öffnen |
-| F10 | Beenden |
+| Tab, Enter, ← / → | Switch panel, open, go to the parent folder / into the folder under the cursor |
+| Alt+← / Alt+→ / Ctrl+\ | Back, forward, to the root |
+| Ctrl+T / Ctrl+W / Ctrl+Tab | Open, close or switch tabs |
+| Ctrl+N / Ctrl+Shift+N | New window, move the tab to a new window |
+| Alt+F1 / Alt+F2 | Choose the drive or root on the left / right |
+| Insert or Space / * / Ctrl+A | Mark the entry and move on, invert the marks, mark all |
+| + / − (numeric keypad) | Mark by pattern, unmark by pattern |
+| Ctrl+F3 to Ctrl+F6 | Sort by name, type, date or size |
+| Ctrl+F1 / Ctrl+F2 / Ctrl+Shift+F1 | Brief view, table, thumbnails |
+| Ctrl+F8 / Ctrl+L / Ctrl+Q | Folder tree, info, quick view |
+| Ctrl+R / Ctrl+. / Ctrl+U | Refresh, show or hide hidden files, swap panels |
+| F1 / Alt+Enter | Open the settings or the file properties |
+| F2, Enter, Escape | Rename in the name column, apply, cancel |
+| Ctrl+M | Rename multiple files |
+| F3 / F4 | View, edit |
+| F5 / Shift+F5 / F6 | Copy, copy under a new name, move |
+| F7 / Shift+F4 | Create a folder or an empty file |
+| F8 or Delete / Shift+F8 or Shift+Delete | Move to the trash or delete permanently |
+| Ctrl+Z | Undo the last rename, move or move to the trash |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut, paste |
+| Alt+F5 / Alt+F9 | Pack into an archive, unpack an archive |
+| Alt+F7 or Ctrl+Shift+F | Search for files |
+| Shift+F2 / Ctrl+Shift+F2 / Ctrl+Shift+D | Synchronize folders, mark differences, compare two files |
+| F9 / Ctrl+` | Open the embedded terminal, focus the terminal |
+| F11 | Connect to a server |
+| Ctrl+J | Show the jobs |
+| Ctrl+D | Open the favorites |
+| Shift+F10 | Open the context menu |
+| Ctrl+Shift+P | Open the command palette |
+| F10 | Quit |
 
-Die Vorgaben stehen in [keymap.default.json](modules/core/src/main/resources/com/anjunar/jcommander/core/keymap.default.json). Einzelne Tasten lassen sich in `config.json` überschreiben.
+The defaults are in [keymap.default.json](modules/core/src/main/resources/com/anjunar/jcommander/core/keymap.default.json). Individual keys can be overridden in `config.json`.
 
-## Prüfung
+## Testing
 
 ```powershell
 sbt --server 'app/cdiValidate' 'Test/testOnly *'
 ```
 
-Der JavaFX-Test benötigt ein Display. Der Build validiert vor der Testausführung das CDI-Deployment.
+The JavaFX test needs a display. The build validates the CDI deployment before it runs the tests.
 
-Der Aufruf `sbt --server buildWindowsNative 'platformWindows/Test/testOnly *'` prüft mit der echten DLL die ABI, Laufwerksinformationen, die Überwachung von Unicode-Pfaden sowie Kopieren, Verschieben und Abbrechen.
+`sbt --server buildWindowsNative 'platformWindows/Test/testOnly *'` uses the real DLL to test the ABI, drive information, watching Unicode paths, and copying, moving and cancelling.
 
-Für einen F6-Test über Datenträgergrenzen hinweg kann `JCOMMANDER_VERIFY_CROSS_VOLUME_DIR` auf ein beschreibbares Verzeichnis auf einem anderen Datenträger als dem System-Temp-Verzeichnis gesetzt werden.
+To test F6 across volumes, `JCOMMANDER_VERIFY_CROSS_VOLUME_DIR` can be set to a writable folder on a different volume than the system's temp folder.
 
-Der native Drag-&-Drop-Test unter Windows verwendet den Mauszeiger und kann separat aktiviert werden.
+The native drag-and-drop test on Windows uses the mouse pointer and can be enabled separately.
 
 ```powershell
 $env:JCOMMANDER_VERIFY_NATIVE_DRAG = '1'
