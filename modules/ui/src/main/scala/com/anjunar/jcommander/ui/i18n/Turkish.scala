@@ -104,7 +104,6 @@ object Turkish extends Translation:
     i18n"Drives" -> "Sürücüler",
     i18n"Servers" -> "Sunucular",
     i18n"New connection…" -> "Yeni bağlantı…",
-    i18n"Connect to a server via SFTP" -> "SFTP ile bir sunucuya bağlan",
     i18n"Path" -> "Yol",
     i18n"Filter…" -> "Filtrele…",
     i18n"No entries" -> "Öğe yok",

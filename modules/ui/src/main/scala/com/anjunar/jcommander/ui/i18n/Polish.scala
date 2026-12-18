@@ -104,7 +104,6 @@ object Polish extends Translation:
     i18n"Drives" -> "Dyski",
     i18n"Servers" -> "Serwery",
     i18n"New connection…" -> "Nowe połączenie…",
-    i18n"Connect to a server via SFTP" -> "Połącz z serwerem przez SFTP",
     i18n"Path" -> "Ścieżka",
     i18n"Filter…" -> "Filtruj…",
     i18n"No entries" -> "Brak elementów",

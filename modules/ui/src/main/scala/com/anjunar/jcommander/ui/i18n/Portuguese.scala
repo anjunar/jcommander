@@ -104,7 +104,6 @@ object Portuguese extends Translation:
     i18n"Drives" -> "Unidades",
     i18n"Servers" -> "Servidores",
     i18n"New connection…" -> "Nova conexão…",
-    i18n"Connect to a server via SFTP" -> "Conectar a um servidor via SFTP",
     i18n"Path" -> "Caminho",
     i18n"Filter…" -> "Filtrar…",
     i18n"No entries" -> "Nenhum item",

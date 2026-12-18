@@ -104,7 +104,6 @@ object Dutch extends Translation:
     i18n"Drives" -> "Stations",
     i18n"Servers" -> "Servers",
     i18n"New connection…" -> "Nieuwe verbinding…",
-    i18n"Connect to a server via SFTP" -> "Via SFTP met een server verbinden",
     i18n"Path" -> "Pad",
     i18n"Filter…" -> "Filteren…",
     i18n"No entries" -> "Geen items",

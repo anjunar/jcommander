@@ -103,7 +103,6 @@ object German extends Translation:
     i18n"Drives" -> "Laufwerke",
     i18n"Servers" -> "Server",
     i18n"New connection…" -> "Neue Verbindung…",
-    i18n"Connect to a server via SFTP" -> "Per SFTP mit einem Server verbinden",
     i18n"Path" -> "Pfad",
     i18n"Filter…" -> "Filter …",
     i18n"No entries" -> "Keine Einträge",

@@ -104,7 +104,6 @@ object Italian extends Translation:
     i18n"Drives" -> "Unità",
     i18n"Servers" -> "Server",
     i18n"New connection…" -> "Nuova connessione…",
-    i18n"Connect to a server via SFTP" -> "Connetti a un server tramite SFTP",
     i18n"Path" -> "Percorso",
     i18n"Filter…" -> "Filtra…",
     i18n"No entries" -> "Nessuna voce",
