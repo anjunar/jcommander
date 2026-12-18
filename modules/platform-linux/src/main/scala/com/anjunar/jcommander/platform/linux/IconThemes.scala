@@ -129,8 +129,9 @@ class IconThemeService extends IconService:
   private val cache = new ConcurrentHashMap[(Seq[String], Int), Option[IconImage]]()
 
   override def probe(): Availability =
-    // Without a theme that has the basic icons, the design's icons stay.
-    if themes.find(Seq("folder"), 16).isDefined && themes.find(Seq("text-x-generic"), 16).isDefined then Availability.Available
+    // Without a theme that has the basic icons, the design's icons stay; so they do without AWT, which draws the icons.
+    if !NativeImage.awtAvailable then Availability.Unavailable("native image: no AWT on Linux")
+    else if themes.find(Seq("folder"), 16).isDefined && themes.find(Seq("text-x-generic"), 16).isDefined then Availability.Available
     else Availability.Unavailable("no icon theme")
 
   override def supported: Boolean = true

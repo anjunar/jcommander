@@ -27,10 +27,11 @@ object NativeImage:
   /** Set by the image's runtime, as `org.graalvm.nativeimage.ImageInfo.inImageRuntimeCode` reads it. */
   def running: Boolean = System.getProperty("org.graalvm.nativeimage.imagecode") == "runtime"
 
-  /** AWT in a native image works on Windows and Linux; on macOS it is not supported yet, so backends that need it
-    * stand back there and the next backend takes over.
+  /** AWT in a native image works on Windows only. On macOS it is not supported yet; on Linux its libraries end the
+    * process while they load, because the image has no JNI metadata for them (it would take a run with GraalVM's
+    * tracing agent on a Linux desktop). Backends that need AWT stand back there and the next backend takes over.
     */
-  def awtAvailable: Boolean = !(running && Os.current == Os.MacOs)
+  def awtAvailable: Boolean = !running || Os.current == Os.Windows
 
 /** Marks a platform backend bean as a candidate so `@Default` injection resolves solely to the
   * producer in `jcommander-core` (§5.3).
