@@ -112,8 +112,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 240
     env:
-      # The runner has 7 GB of memory, less than native-image takes by itself: a fixed heap, the rest is swapped.
-      NATIVE_IMAGE_OPTIONS: "-J-Xmx6g --parallelism=3"
+      # The runner has 7 GB of memory, but native-image runs out of it with a heap of 6 GB: macOS has to swap the rest.
+      NATIVE_IMAGE_OPTIONS: "-J-Xmx8g --parallelism=3"
     steps:
       - uses: actions/checkout@v7
 
