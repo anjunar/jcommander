@@ -112,8 +112,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 240
     env:
-      # The runner has 7 GB of memory, but native-image runs out of it with a heap of 6 GB: macOS has to swap the rest.
-      NATIVE_IMAGE_OPTIONS: "-J-Xmx8g --parallelism=3"
+      # The runner has 7 GB of memory. With compact object headers a heap of 6 GB is enough, and sbt is not running meanwhile.
+      NATIVE_IMAGE_OPTIONS: "-J-Xmx6g -J-XX:+UseCompactObjectHeaders --parallelism=3"
     steps:
       - uses: actions/checkout@v7
 
@@ -141,10 +141,18 @@ jobs:
         run: |
           sbt --server "platformMacos/test" "app/runMain com.anjunar.jcommander.app.Main --smoke-test $RUNNER_TEMP/smoke"
 
-      - name: Native image, smoke test and DMG
+      - name: Native image
         run: |
+          sbt --server app/nativeImageArguments
+          sudo mdutil -a -i off || true
+          pkill -f sbt-launch || true
           sysctl hw.memsize hw.ncpu
-          sbt --server installer
+          top -l 1 -o mem -n 10 -stats command,mem
+          "$GRAALVM_HOME/bin/native-image" @target/native-image-build/native-image.args
+
+      - name: Smoke test and DMG
+        run: |
+          sbt --server -Djcommander.prebuiltNativeImage=true installer
           ls -la target/installer target/native-image
 
       - name: Memory

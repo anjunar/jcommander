@@ -36,9 +36,13 @@ lazy val linuxWindowClass = "com.anjunar.scalaee.ui.javafx.component.FxApplicati
 lazy val utf8Locale: Seq[(String, String)] =
   if (Installers.Os.host == Installers.Os.Linux) Seq("LC_ALL" -> "C.UTF-8") else Nil
 
+def nativeExecutable(base: File): File =
+  base / "target" / "native-image" / (if (Installers.Os.host == Installers.Os.Windows) "JCommander.exe" else "JCommander")
+
 lazy val NativeImageSupport = config("nativeImageSupport").hide
 lazy val nativeImage        = taskKey[File]("Build the GraalVM native executable of this system into target/native-image")
 lazy val buildWindowsNative = taskKey[File]("Build the Windows x64 native library with CMake")
+lazy val nativeImageArguments = taskKey[File]("Prepare the native image: libraries, and the argument file for native-image")
 lazy val nativeImageSmoke   = taskKey[Unit]("Build the native image and run its smoke test (§14)")
 lazy val installer          = taskKey[Seq[File]]("Build the installer of this system from the native image: MSI (WiX 7), DMG or DEB/RPM (§13)")
 
@@ -377,7 +381,7 @@ lazy val app = {
     // runs sbt. target/native-image holds exactly what is shipped: the executable, the libraries native-image puts
     // beside it (AWT) and, on Windows x64, the native library. On Windows the executable is a GUI program (no console
     // window) and carries the application icon.
-    nativeImage := Def.uncached {
+    nativeImageArguments := Def.uncached {
       val _            = cdiValidate.value
       val library      = windowsLibraryIfAny.value
       val converter    = fileConverter.value
@@ -424,11 +428,25 @@ lazy val app = {
           (Compile / mainClass).value.get
         )
       )
-      val launcher = jdkTool(javaHome.value, "native-image")
-      val exit = scala.sys.process.Process(Seq(launcher, "@" + arguments.getAbsolutePath), base, utf8Locale*).!
-      if (exit != 0) sys.error(s"Native Image exited with code $exit")
-      output / (if (windows) "JCommander.exe" else "JCommander")
+      arguments
     },
+    // A build machine short of memory runs nativeImageArguments and native-image itself, without sbt beside it, and then
+    // sbt with -Djcommander.prebuiltNativeImage=true (the macOS job of GitHub Actions).
+    if (sys.props.get("jcommander.prebuiltNativeImage").contains("true"))
+      nativeImage := Def.uncached {
+        val executable = nativeExecutable((ThisBuild / baseDirectory).value)
+        if (!executable.isFile) sys.error(s"No native image at $executable")
+        executable
+      }
+    else
+      nativeImage := Def.uncached {
+        val arguments = nativeImageArguments.value
+        val base      = (ThisBuild / baseDirectory).value
+        val launcher  = jdkTool(javaHome.value, "native-image")
+        val exit = scala.sys.process.Process(Seq(launcher, "@" + arguments.getAbsolutePath), base, utf8Locale*).!
+        if (exit != 0) sys.error(s"Native Image exited with code $exit")
+        nativeExecutable(base)
+      },
     // Resources the native image must carry: styles, default keymap, pictures and the reflection
     // metadata of the scala-ee family (§13). Class files stay out: only these extensions count.
     Compile / resourceGenerators += Def.task {
