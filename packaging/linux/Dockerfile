@@ -9,9 +9,9 @@
 FROM container-registry.oracle.com/graalvm/native-image:25-ol9
 
 # Libraries the statically linked JavaFX and AWT link against, git for the build, rpmbuild and dpkg-deb (EPEL) for
-# the packages.
+# the packages. libXxf86vm-devel is in the CodeReady Builder repository, which is off by default.
 RUN microdnf install -y oracle-epel-release-el9 \
- && microdnf install -y gtk3-devel libXtst-devel libXxf86vm-devel libXi-devel libXrender-devel mesa-libGL-devel \
+ && microdnf install -y --enablerepo=ol9_codeready_builder gtk3-devel libXtst-devel libXxf86vm-devel libXi-devel libXrender-devel mesa-libGL-devel \
       alsa-lib-devel freetype-devel fontconfig-devel git tar gzip findutils which rpm-build dpkg \
  && microdnf clean all
 

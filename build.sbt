@@ -385,6 +385,8 @@ lazy val app = {
         else {
           val resources = WindowsResources.iconResource(Installers.icon(base, Installers.Os.Windows), work / "jcommander.res")
           Seq(
+            // The native library is loaded in a shared arena and unloaded at exit; GraalVM 25.0 has this off by default.
+            "-H:+SharedArenaSupport",
             "-H:NativeLinkerOption=/SUBSYSTEM:WINDOWS",
             "-H:NativeLinkerOption=/ENTRY:mainCRTStartup",
             "-H:NativeLinkerOption=" + resources.getAbsolutePath.replace('\\', '/')
