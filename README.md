@@ -4,7 +4,7 @@ A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and Ja
 
 ![JCommander](jcommander.png)
 
-So far, JCommander is developed and tested on Windows x64. The Linux packages are built and pass the smoke test, but nobody has tested the user interface there by hand yet. The macOS installer has not been tried yet.
+So far, JCommander is developed and tested on Windows x64. The Linux packages and the macOS installer (Apple Silicon) are built by GitHub Actions and pass the smoke test. Their user interface has had little or no testing by hand yet.
 
 ## Features
 
@@ -81,10 +81,14 @@ JCommander is shipped only as a native image, without a Java runtime. Native Ima
 | System | Installer | Also required |
 | --- | --- | --- |
 | Windows x64 | MSI | Visual Studio with the C++ tools for x64, CMake, WiX Toolset 7 with the extension `WixToolset.UI.wixext` |
-| macOS | DMG | Xcode command line tools |
+| macOS (Apple Silicon) | DMG | Xcode command line tools |
 | Linux | DEB and/or RPM | C toolchain, development packages for GTK 3, X11 and OpenGL, `dpkg-deb` and/or `rpmbuild` |
 
-The package version follows the version of the build; `-Djcommander.packageVersion=…` overrides it. The installers are not signed with a certificate, and the DMG is only signed ad hoc.
+The package version follows the version of the build; `-Djcommander.packageVersion=…` overrides it. The installers are not signed with a certificate, and the DMG is only signed ad hoc. macOS therefore blocks the first start of a downloaded copy. After moving JCommander to Applications, this command allows it:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/JCommander.app
+```
 
 The Linux build also runs in Docker. The image in [packaging/linux](packaging/linux/Dockerfile) contains GraalVM, sbt and all packages. Docker needs at least 12 GB of memory for it. The DEB and RPM end up in `target/linux/installer`.
 
