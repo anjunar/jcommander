@@ -163,7 +163,11 @@ jobs:
         run: echo "SBT_OPTS=-Djcommander.packageVersion=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       # Minutes instead of most of an hour when something is wrong on macOS.
+      # Not on Intel: there AWT hangs when a test asks it for the Finder's icons. The native image does without AWT, and its
+      # own smoke test runs below.
       - name: Tests and smoke test on the JVM
+        if: matrix.runner != 'macos-26-intel'
+        timeout-minutes: 20
         run: |
           sbt --server "platformMacos/test" "app/runMain com.anjunar.jcommander.app.Main --smoke-test $RUNNER_TEMP/smoke"
 
