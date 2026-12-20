@@ -164,8 +164,8 @@ sbt --server nativeImageSmoke   # führt JCommander.exe --smoke-test <tempDir> a
 1. **Erledigt (2026-12-18):** [README.md](README.md) beschreibt den aktuellen Stand.
 2. **Git-Arbeitsbaum uncommittet:**
    Auf dem Initial-Commit `e9c8bdb` liegen sämtliche Änderungen und neuen Module (`modules/*`, `native/*`, `project/WindowsNativeBuild.scala`, aktualisierte [ARCHITECTURE.md](ARCHITECTURE.md) und [build.sbt](build.sbt)) uncommittet im Working Tree. Zudem müssen die lokalen Snapshots in `~/.ivy2/local` (insbesondere `scala-ee-ui-javafx*` inkl. `scala-ee-ui-javafx-richtext` und `scala-ee-ui-javafx-terminal`) präsent bleiben.
-3. **Oberfläche auf macOS und Linux kaum geprüft:**
-   GitHub Actions baut DMG, DEB und RPM, und der Rauchtest des Native Image besteht dort (2026-12-18). Die Oberfläche ist dort noch nicht systematisch von Hand geprüft. Unter macOS treten die AWT-Backends im Native Image zurück (Finder-Symbole, Dock-Fortschritt), bis Native Image AWT dort unterstützt.
+3. **Oberfläche auf macOS kaum geprüft:**
+   GitHub Actions baut DMG, DEB und RPM, und der Rauchtest des Native Image besteht dort (2026-12-18). Unter Linux hat Patrick JCommander getestet (2026-12-20); das Linux-Native-Image hat kein AWT und zeigt daher eigene Symbole statt der Theme-Symbole. Die Oberfläche unter macOS ist noch nicht systematisch von Hand geprüft. Unter macOS treten die AWT-Backends im Native Image zurück (Finder-Symbole, Dock-Fortschritt), bis Native Image AWT dort unterstützt.
 4. **Keine isolierten Unit-Specs im Modul `viewer`:**
    `viewer` ist über `app/cdiValidate` verdrahtet, besitzt aber noch kein eigenes `src/test/scala`-Verzeichnis für gezielte Modultests der einzelnen `ViewerMode`-Parser (CSV/TSV, JSON/YAML/TOML/XML, Hex-Fensterung, Encoding-/Zeilenumbruch-Roundtrip in `EditorText`).
 5. **Architektonisch bewusst zurückgestellte Punkte ([ARCHITECTURE.md](ARCHITECTURE.md) §17 „Offen“):**
@@ -179,5 +179,5 @@ sbt --server nativeImageSmoke   # führt JCommander.exe --smoke-test <tempDir> a
 
 1. **Erledigt (2026-12-18):** [README.md](README.md) aktualisiert.
 2. **Gezielte Tests für `viewer` ergänzen:** Kompakte Headless-Tests für `ContentProbe`, `EditorText` (BOM/UTF-8/CRLF-Erhalt) und die strukturierten Daten-Modi (`TableMode`, `TreeDataMode`, `HexMode`) anlegen.
-3. **Installer auf macOS und Linux prüfen:** DMG bzw. DEB/RPM aus GitHub Actions installieren und das Programm gegen F3/F4 (`CodeArea`), Systemsymbole und eine SFTP-Verbindung prüfen.
+3. **Installer auf macOS prüfen:** (Linux erledigt, 2026-12-20) DMG aus GitHub Actions installieren und das Programm gegen F3/F4 (`CodeArea`), Systemsymbole und eine SFTP-Verbindung prüfen.
 4. **Git-Stand sichern:** Nach Sichtung in saubere Commits überführen (in `scala-ee-ui` ebenso wie in `jcommander`).

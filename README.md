@@ -4,7 +4,7 @@ A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and Ja
 
 ![JCommander](jcommander.png)
 
-So far, JCommander is developed and tested on Windows x64. The Linux packages and the macOS installer (Apple Silicon) are built by GitHub Actions and pass the smoke test. Their user interface has had little or no testing by hand yet.
+JCommander is developed on Windows x64 and tested on Windows x64 and Linux. The Linux packages and the macOS installer (Apple Silicon) are built by GitHub Actions and pass the smoke test. On Linux, the native image has no AWT, so JCommander uses its own icons instead of the icons of the desktop theme. The user interface on macOS has had little testing by hand yet.
 
 ## Features
 
