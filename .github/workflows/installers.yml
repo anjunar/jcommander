@@ -1,5 +1,6 @@
 # The installers of all systems (ARCHITECTURE.md §13): native image, its smoke test, then MSI, DEB/RPM and DMG.
-# Started by hand or by a version tag (v1.2.3), which also publishes them as a GitHub release.
+# Started by hand or by a version tag (v1.2.3), which also puts them into a draft of a GitHub release.
+# Publishing a draft made by hand creates its tag too: a tag whose release is already published builds nothing.
 # The macOS runner has little memory: a release goes out without the DMG if that job fails.
 name: Installers
 
@@ -22,9 +23,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    name: Release not published yet
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.release.outputs.build }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ] && gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
     name: Windows x64 (MSI)
-    if: github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'windows'
+    needs: check
+    if: needs.check.outputs.build == 'true' && (github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'windows')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -75,7 +93,8 @@ jobs:
 
   linux:
     name: Linux x64 (DEB, RPM)
-    if: github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'linux'
+    needs: check
+    if: needs.check.outputs.build == 'true' && (github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -108,7 +127,8 @@ jobs:
 
   macos:
     name: macOS Apple Silicon (DMG)
-    if: github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'macos'
+    needs: check
+    if: needs.check.outputs.build == 'true' && (github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'macos')
     runs-on: macos-26
     timeout-minutes: 240
     env:
@@ -178,9 +198,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: installers
-      - name: Publish
+      - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           find installers -type f \( -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \) -print0 |
-            xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+            xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft

@@ -158,7 +158,9 @@ object Installers {
     IO.write(contents / "PkgInfo", "APPL????")
     if (onPath("codesign")) run(Seq("codesign", "--force", "--deep", "--sign", "-", bundle.getAbsolutePath), stage, log)
     Files.createSymbolicLink((volume / "Applications").toPath, Paths.get("/Applications"))
-    val dmg = dest / s"JCommander-$version.dmg"
+    // Apple Silicon and Intel are built separately and lie side by side in a release.
+    val arch = if (machine == "aarch64") "arm64" else "x64"
+    val dmg  = dest / s"JCommander-$version-$arch.dmg"
     run(
       Seq("hdiutil", "create", "-volname", "JCommander", "-srcfolder", volume.getAbsolutePath, "-ov", "-format", "UDZO", dmg.getAbsolutePath),
       stage,
