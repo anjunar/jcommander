@@ -4,7 +4,7 @@ A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and Ja
 
 ![JCommander](jcommander.png)
 
-JCommander is developed on Windows x64 and tested on Windows x64 and Linux. The Linux packages and the macOS installer (Apple Silicon) are built by GitHub Actions and pass the smoke test. On Linux, the native image has no AWT, so JCommander uses its own icons instead of the icons of the desktop theme. The user interface on macOS has had little testing by hand yet.
+JCommander is developed on Windows x64 and tested on Windows x64 and Linux. The Linux packages and the macOS installers (Apple Silicon and Intel) are built by GitHub Actions and pass the smoke test. On Linux, the native image has no AWT, so JCommander uses its own icons instead of the icons of the desktop theme. The user interface on macOS has had little testing by hand yet.
 
 ## Features
 
@@ -81,7 +81,7 @@ JCommander is shipped only as a native image, without a Java runtime. Native Ima
 | System | Installer | Also required |
 | --- | --- | --- |
 | Windows x64 | MSI | Visual Studio with the C++ tools for x64, CMake, WiX Toolset 7 with the extension `WixToolset.UI.wixext` |
-| macOS (Apple Silicon) | DMG | Xcode command line tools |
+| macOS (Apple Silicon, Intel with GraalVM 25.0.1) | DMG | Xcode command line tools |
 | Linux | DEB and/or RPM | C toolchain, development packages for GTK 3, X11 and OpenGL, `dpkg-deb` and/or `rpmbuild` |
 
 The package version follows the version of the build; `-Djcommander.packageVersion=…` overrides it. The installers are not signed with a certificate, and the DMG is only signed ad hoc. macOS therefore blocks the first start of a downloaded copy. After moving JCommander to Applications, this command allows it:

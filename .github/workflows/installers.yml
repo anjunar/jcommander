@@ -1,7 +1,7 @@
 # The installers of all systems (ARCHITECTURE.md §13): native image, its smoke test, then MSI, DEB/RPM and DMG.
 # Started by hand or by a version tag (v1.2.3), which also puts them into a draft of a GitHub release.
 # Publishing a draft made by hand creates its tag too: a tag whose release is already published builds nothing.
-# The macOS runner has little memory: a release goes out without the DMG if that job fails.
+# The macOS runners are the fragile ones: the draft is made without a DMG if its job fails.
 name: Installers
 
 on:
@@ -10,7 +10,7 @@ on:
       system:
         description: System to build for
         type: choice
-        options: [all, windows, linux, macos]
+        options: [all, windows, linux, macos, macos-intel]
         default: all
   push:
     tags: ["v*"]
@@ -126,20 +126,26 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS Apple Silicon (DMG)
+    name: macOS ${{ matrix.runner == 'macos-26-intel' && 'Intel' || 'Apple Silicon' }} (DMG)
     needs: check
-    if: needs.check.outputs.build == 'true' && (github.event_name == 'push' || inputs.system == 'all' || inputs.system == 'macos')
-    runs-on: macos-26
+    if: needs.check.outputs.build == 'true' && (github.event_name == 'push' || inputs.system == 'all' || startsWith(inputs.system, 'macos'))
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.system == 'macos' && '["macos-26"]' || inputs.system == 'macos-intel' && '["macos-26-intel"]' || '["macos-26", "macos-26-intel"]') }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
-      # The runner has 7 GB of memory. With compact object headers a heap of 6 GB is enough, and sbt is not running meanwhile.
-      NATIVE_IMAGE_OPTIONS: "-J-Xmx6g -J-XX:+UseCompactObjectHeaders --parallelism=3"
+      # The Apple Silicon runner has 7 GB of memory. With compact object headers a heap of 6 GB is enough, and sbt is not
+      # running meanwhile. The Intel runner has 14 GB.
+      NATIVE_IMAGE_OPTIONS: ${{ matrix.runner == 'macos-26-intel' && '-J-Xmx10g' || '-J-Xmx6g -J-XX:+UseCompactObjectHeaders --parallelism=3' }}
     steps:
       - uses: actions/checkout@v7
 
+      # 25.0.1 is the last GraalVM 25 for macOS on Intel.
       - uses: graalvm/setup-graalvm@v1
         with:
-          java-version: "25"
+          java-version: ${{ matrix.runner == 'macos-26-intel' && '25.0.1' || '25' }}
           distribution: graalvm
 
       - uses: sbt/setup-sbt@v1
@@ -149,8 +155,8 @@ jobs:
           path: |
             ~/Library/Caches/Coursier
             ~/.sbt/boot
-          key: macos-${{ hashFiles('build.sbt', 'project/*.sbt', 'project/build.properties') }}
-          restore-keys: macos-
+          key: ${{ matrix.runner }}-${{ hashFiles('build.sbt', 'project/*.sbt', 'project/build.properties') }}
+          restore-keys: ${{ matrix.runner }}-
 
       - name: Package version from the tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -183,7 +189,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: jcommander-macos-arm64
+          name: jcommander-macos-${{ matrix.runner == 'macos-26-intel' && 'x64' || 'arm64' }}
           path: target/installer/*.dmg
           if-no-files-found: error
 
