@@ -1,6 +1,6 @@
 scalaVersion := "3.9.0"
 organization := "com.anjunar"
-version      := "1.0.1"
+version      := "1.0.2"
 
 exportJars := false
 
