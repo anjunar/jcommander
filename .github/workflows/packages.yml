@@ -1,0 +1,197 @@
+# JCommander in WinGet, Scoop and Homebrew (ARCHITECTURE.md §13). JReleaser (packaging/jreleaser/packages.yml) writes the
+# manifests from the installers of a published release; each one is installed on a runner before anything is published:
+# - Scoop: github.com/anjunar/scoop-bucket, Homebrew: github.com/anjunar/homebrew-tap. JReleaser creates and updates both.
+# - WinGet: wingetcreate opens a pull request in microsoft/winget-pkgs, which Microsoft checks and merges.
+# Publishing needs the secret PACKAGES_TOKEN, a classic token with the scope public_repo: the token of the workflow
+# reaches only this repository. A pull request that changes the manifests tests them with the latest release.
+name: Packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release, for example v1.0.2
+        required: true
+      publish:
+        description: Publish the manifests, not only test them
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - packaging/jreleaser/**
+      - .github/workflows/packages.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+
+jobs:
+  manifests:
+    name: Manifests (JReleaser)
+    if: "!github.event.release.prerelease"
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installers of the release
+        id: release
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          version="${tag#v}"
+          gh release download "$tag" --dir installers --pattern '*.msi' --pattern '*.dmg'
+          sudo apt-get update -qq && sudo apt-get install -y -qq msitools
+          product="$(msiinfo export "installers/JCommander-$version-x64.msi" Property | tr -d '\r' | awk -F'\t' '$1 == "ProductCode" { print $2 }')"
+          test -n "$product"
+          {
+            echo "JRELEASER_PROJECT_VERSION=$version"
+            echo "MSI_PRODUCT_CODE=$product"
+            echo "DMG_X64_SHA256=$(sha256sum "installers/JCommander-$version-x64.dmg" | cut -d' ' -f1)"
+          } | tee -a "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: jreleaser/release-action@v2
+        with:
+          version: "1.27.0"
+          arguments: package --config-file packaging/jreleaser/packages.yml --basedir .
+        env:
+          JRELEASER_GITHUB_TOKEN: ${{ github.token }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manifests
+          path: out/jreleaser/package/jcommander
+          if-no-files-found: error
+
+  windows:
+    name: Test Scoop and WinGet
+    needs: manifests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.manifests.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: manifests
+          path: manifests
+
+      - name: Scoop
+        run: |
+          Invoke-RestMethod get.scoop.sh -OutFile install-scoop.ps1
+          ./install-scoop.ps1 -RunAsAdmin
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop install "$PWD\manifests\scoop\bucket\jcommander.json"
+          $exe = "$HOME\scoop\apps\jcommander\current\JCommander.exe"
+          if (-not (Test-Path $exe)) { throw "Scoop did not install $exe" }
+          $run = Start-Process $exe '--smoke-test', "$env:RUNNER_TEMP\smoke-scoop" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The smoke test ended with $($run.ExitCode)" }
+          scoop uninstall jcommander
+
+      - name: WinGet
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $manifest = "$PWD\manifests\winget\manifests\a\Anjunar\JCommander\$env:VERSION"
+          winget --version
+          winget validate --manifest $manifest
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $manifest --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          $exe = "$env:ProgramFiles\JCommander\JCommander.exe"
+          if (-not (Test-Path $exe)) { throw "WinGet did not install $exe" }
+          $run = Start-Process $exe '--smoke-test', "$env:RUNNER_TEMP\smoke-winget" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The smoke test ended with $($run.ExitCode)" }
+
+  macos:
+    name: Test Homebrew
+    needs: manifests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: manifests
+          path: manifests
+
+      - name: Homebrew
+        run: |
+          brew tap-new --no-git anjunar/tap
+          tap="$(brew --repository)/Library/Taps/anjunar/homebrew-tap"
+          mkdir -p "$tap/Casks"
+          cp manifests/brew/Casks/jcommander.rb "$tap/Casks/"
+          brew install --cask anjunar/tap/jcommander
+          xattr -dr com.apple.quarantine /Applications/JCommander.app
+          /Applications/JCommander.app/Contents/MacOS/JCommander --smoke-test "$RUNNER_TEMP/smoke"
+          brew uninstall --cask anjunar/tap/jcommander
+
+  publish-taps:
+    name: Publish Scoop and Homebrew
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    needs: [manifests, windows, macos]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.manifests.outputs.version }}
+      GH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+    steps:
+      - name: Token
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The secret PACKAGES_TOKEN is missing (classic token, scope public_repo)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Installers of the release
+        run: |
+          gh release download "v$VERSION" --dir installers --pattern '*.msi' --pattern '*.dmg'
+          {
+            echo "JRELEASER_PROJECT_VERSION=$VERSION"
+            echo "MSI_PRODUCT_CODE=unused"
+            echo "DMG_X64_SHA256=$(sha256sum "installers/JCommander-$VERSION-x64.dmg" | cut -d' ' -f1)"
+          } >> "$GITHUB_ENV"
+
+      - uses: jreleaser/release-action@v2
+        with:
+          version: "1.27.0"
+          arguments: publish --config-file packaging/jreleaser/packages.yml --basedir .
+        env:
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+
+      # JReleaser only warns when it cannot push.
+      - name: Check the repositories
+        run: |
+          gh api repos/anjunar/scoop-bucket/contents/bucket/jcommander.json -H 'Accept: application/vnd.github.raw' | grep -F "\"version\": \"$VERSION\""
+          gh api repos/anjunar/homebrew-tap/contents/Casks/jcommander.rb -H 'Accept: application/vnd.github.raw' | grep -F "version \"$VERSION\""
+
+  publish-winget:
+    name: Submit to WinGet
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    needs: [manifests, windows, macos]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.manifests.outputs.version }}
+      WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: manifests
+          path: manifests
+
+      - name: Pull request in microsoft/winget-pkgs
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'The secret PACKAGES_TOKEN is missing (classic token, scope public_repo).' }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          ./wingetcreate.exe submit --no-open --prtitle "Anjunar.JCommander version $env:VERSION" "manifests\winget\manifests\a\Anjunar\JCommander\$env:VERSION"

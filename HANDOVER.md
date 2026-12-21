@@ -6,6 +6,11 @@
 - Neu: *Actions → Installers → Run workflow* mit Haken **release** baut alles und legt Tag `v<version aus build.sbt>` plus Entwurf an, ohne Tag-Push von Hand. Ein gepushtes Tag `v*` funktioniert weiter (JReleaser lässt das Tag dann in Ruhe).
 - Geprüft: `jreleaser config` und `release --dry-run` lokal mit Platzhalterdateien, actionlint. **Offen:** erster echter Lauf in Actions.
 
+## Laufende Arbeit: WinGet, Scoop, Homebrew · Stand 2026-12-21
+
+- `packages.yml` erzeugt mit JReleaser die Manifeste, testet sie auf Windows und macOS und veröffentlicht sie nach jedem veröffentlichten Release (ARCHITECTURE §13). Für ein vorhandenes Release: *Actions → Packages → Run workflow* mit Tag und Haken **publish**.
+- **Offen:** Secret `PACKAGES_TOKEN` anlegen, 1.0.2 veröffentlichen, den ersten Pull Request bei `microsoft/winget-pkgs` begleiten (CLA, Prüfung). Danach die Installationsbefehle ins README.
+
 ## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
 
 **Auftrag (2026-12-21):** die berechtigten Punkte einer Kritik zur Linux-Version beheben, Ziel 1.0.1. Zweig `claude/linux-desktop-fixes`, Release 1.0.0 unverändert.
