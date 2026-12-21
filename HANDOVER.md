@@ -3,8 +3,9 @@
 ## Laufende Arbeit: Releases mit JReleaser · Stand 2026-12-21
 
 - `jreleaser.yml` (JReleaser 1.27.0) und Job „GitHub release (JReleaser)“ in `installers.yml` ersetzen `gh release create`. Entwurf mit Installern, `checksums_sha256.txt` und Changelog (Commits seit dem vorigen Tag, ohne Merge-Commits).
-- Neu: *Actions → Installers → Run workflow* mit Haken **release** baut alles und legt Tag `v<version aus build.sbt>` plus Entwurf an, ohne Tag-Push von Hand. Ein gepushtes Tag `v*` funktioniert weiter (JReleaser lässt das Tag dann in Ruhe).
-- Geprüft: `jreleaser config` und `release --dry-run` lokal mit Platzhalterdateien, actionlint. **Offen:** erster echter Lauf in Actions.
+- *Actions → Installers → Run workflow* mit Haken **release** baut alles und legt Tag `v<version aus build.sbt>` plus Entwurf an, ohne Tag-Push von Hand. Ein gepushtes Tag `v*` funktioniert weiter.
+- **1.0.2** ist so am 2026-12-21 erschienen. Dabei gefunden: JReleaser pusht für einen Entwurf kein Tag (es entstand erst beim Veröffentlichen) und findet bestehende Entwürfe nicht. Jetzt setzt der Workflow das Tag, und ein erneuter Lauf ergänzt den Entwurf per `gh release upload`. Das Apple-Silicon-Image blieb im ersten Lauf in der Analyse hängen, der zweite war grün.
+- **Offen:** Tag und Ergänzen eines Entwurfs beim nächsten Release in Actions prüfen.
 
 ## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
 

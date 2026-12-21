@@ -27,12 +27,10 @@ release:
     releaseName: "JCommander {{projectVersion}}"
     # A draft first: the release is published by hand after a look at it, as before.
     draft: true
-    # A tag that was pushed by hand already exists; the workflow sets JRELEASER_SKIP_TAG=true then. Otherwise JReleaser
-    # creates the tag on the commit that was built and pushes it.
+    # The tag exists already: pushed by hand, or created by the workflow on the commit that was built. JReleaser does not
+    # push one for a draft, and does not find an existing draft either; the workflow adds files to that one itself.
+    skipTag: true
     overwrite: false
-    update:
-      enabled: true
-      sections: [ASSETS]
     prerelease:
       pattern: ".*-(alpha|beta|rc|M)[0-9.]*"
     changelog:
