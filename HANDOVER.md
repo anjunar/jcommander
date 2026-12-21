@@ -10,7 +10,8 @@
 ## Laufende Arbeit: WinGet, Scoop, Homebrew · Stand 2026-12-21
 
 - `packages.yml` erzeugt mit JReleaser die Manifeste, testet sie auf Windows und macOS und veröffentlicht sie nach jedem veröffentlichten Release (ARCHITECTURE §13). Für ein vorhandenes Release: *Actions → Packages → Run workflow* mit Tag und Haken **publish**.
-- **Offen:** Secret `PACKAGES_TOKEN` anlegen, 1.0.2 veröffentlichen, den ersten Pull Request bei `microsoft/winget-pkgs` begleiten (CLA, Prüfung). Danach die Installationsbefehle ins README.
+- **1.0.2** ist seit 2026-12-21 in Scoop (`anjunar/scoop-bucket`) und Homebrew (`anjunar/homebrew-tap`). WinGet: [microsoft/winget-pkgs#513666](https://github.com/microsoft/winget-pkgs/pull/513666) wartet auf Microsoft.
+- **Offen:** den Pull Request bei Microsoft begleiten (CLA, Prüfung), danach `winget install Anjunar.JCommander` ins README.
 
 ## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
 

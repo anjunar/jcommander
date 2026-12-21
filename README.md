@@ -32,6 +32,22 @@ JCommander is developed on Windows x64 and tested on Windows x64 and Linux. The 
 
 The user interface is built with `scala-ee-ui-javafx`. Scala EE CDI creates and connects the services, and Scala EE Reflection generates their metadata at build time.
 
+## Installation
+
+The [releases](https://github.com/anjunar/jcommander/releases) have installers for all systems. On Windows, [Scoop](https://scoop.sh) installs JCommander too:
+
+```powershell
+scoop bucket add anjunar https://github.com/anjunar/scoop-bucket
+scoop install anjunar/jcommander
+```
+
+On macOS, [Homebrew](https://brew.sh) does. The second command allows the first start, because the app is not notarized by Apple:
+
+```sh
+brew install --cask anjunar/tap/jcommander
+xattr -dr com.apple.quarantine /Applications/JCommander.app
+```
+
 ## Getting started
 
 You need JDK 25, sbt 2 and a desktop with a display. All libraries come from Maven Central, including `scala-ee-ui` 1.1.1 and Ember 3.5.0. The native image and the installers require GraalVM 25 as the JDK. Always call sbt with `--server`, not through `sbtn`.
@@ -110,7 +126,7 @@ docker run --rm -v "${PWD}:/src:ro" -v jcommander-linux-cache:/root/.cache -v "$
 
 ### Releases
 
-GitHub Actions builds all installers and [JReleaser](https://jreleaser.org) ([jreleaser.yml](jreleaser.yml)) turns them into a draft GitHub release with a changelog and `checksums_sha256.txt`. Start *Actions → Installers → Run workflow* with system `all` and **release** ticked: the version comes from `build.sbt`, and the workflow creates the tag `v<version>` on the commit that was built. Pushing a tag `v1.2.3` also works; then the version comes from the tag. If a DMG is missing because its build failed, *Re-run failed jobs* adds it to the draft. The draft is published by hand.
+GitHub Actions builds all installers and [JReleaser](https://jreleaser.org) ([jreleaser.yml](jreleaser.yml)) turns them into a draft GitHub release with a changelog and `checksums_sha256.txt`. Start *Actions → Installers → Run workflow* with system `all` and **release** ticked: the version comes from `build.sbt`, and the workflow creates the tag `v<version>` on the commit that was built. Pushing a tag `v1.2.3` also works; then the version comes from the tag. If a DMG is missing because its build failed, *Re-run failed jobs* adds it to the draft. The draft is published by hand. The workflow *Packages* then tests the packages for Scoop, Homebrew and WinGet and publishes them.
 
 ## Keyboard
 
