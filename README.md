@@ -110,7 +110,7 @@ docker run --rm -v "${PWD}:/src:ro" -v jcommander-linux-cache:/root/.cache -v "$
 
 ### Releases
 
-GitHub Actions builds all installers and [JReleaser](https://jreleaser.org) ([jreleaser.yml](jreleaser.yml)) turns them into a draft GitHub release with a changelog and `checksums_sha256.txt`. Start *Actions → Installers → Run workflow* with system `all` and **release** ticked: the version comes from `build.sbt`, and JReleaser creates the tag `v<version>` on the commit that was built. Pushing a tag `v1.2.3` also works; then the version comes from the tag. The draft is published by hand.
+GitHub Actions builds all installers and [JReleaser](https://jreleaser.org) ([jreleaser.yml](jreleaser.yml)) turns them into a draft GitHub release with a changelog and `checksums_sha256.txt`. Start *Actions → Installers → Run workflow* with system `all` and **release** ticked: the version comes from `build.sbt`, and the workflow creates the tag `v<version>` on the commit that was built. Pushing a tag `v1.2.3` also works; then the version comes from the tag. If a DMG is missing because its build failed, *Re-run failed jobs* adds it to the draft. The draft is published by hand.
 
 ## Keyboard
 

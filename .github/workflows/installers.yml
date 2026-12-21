@@ -1,8 +1,9 @@
 # The installers of all systems (ARCHITECTURE.md §13): native image, its smoke test, then MSI, DEB/RPM and DMG.
 # JReleaser (jreleaser.yml) puts them into a draft of a GitHub release, with a changelog and checksums, in two ways:
-# - Run workflow with "release" ticked: the version comes from build.sbt, and JReleaser creates the tag v<version> on
-#   the commit that was built. No tag has to be pushed by hand.
-# - Pushing a version tag (v1.2.3): the version comes from the tag, which JReleaser leaves as it is.
+# - Run workflow with "release" ticked: the version comes from build.sbt, and the release job creates the tag
+#   v<version> on the commit that was built. No tag has to be pushed by hand.
+# - Pushing a version tag (v1.2.3): the version comes from the tag.
+# If a DMG failed, "Re-run failed jobs" builds it again and adds it and its checksum to the draft.
 # Publishing a draft is done by hand. A tag whose release is already published builds nothing.
 # The macOS runners are the fragile ones: the draft is made without a DMG if its job fails.
 name: Installers
@@ -52,7 +53,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             version="${GITHUB_REF_NAME#v}"
             release=true
-            # A published release is not built again. Its draft is, and JReleaser adds the installers to it.
+            # A published release is not built again. Its draft is, and gets the new installers.
             if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
               echo "build=false" >> "$GITHUB_OUTPUT"
               echo "::notice::Release $GITHUB_REF_NAME is already published, nothing to build."
@@ -66,8 +67,11 @@ jobs:
                 echo "::error::A release needs the installers of all systems: choose system \"all\"."
                 exit 1
               fi
-              if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2>&1; then
-                echo "::error::Tag v$version exists already. Raise the version in build.sbt, or push the tag to rebuild its draft."
+              # A run that is repeated finds the tag it made itself, on the same commit.
+              tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Ftags%2Fv$version" --jq .sha 2>/dev/null)" || tagged=
+              draft="$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" || draft=
+              if [ "$draft" = false ] || { [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; }; then
+                echo "::error::Version $version is released or tagged already. Raise the version in build.sbt."
                 exit 1
               fi
             fi
@@ -253,24 +257,51 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: installers
+          pattern: jcommander-*
 
-      - name: Draft the release
+      # A draft alone has no tag: GitHub would create it on publishing, on whatever the branch has become by then.
+      # JReleaser does not find drafts and would make a second one, so an existing draft only gets new files below.
+      - name: Tag, and look for a draft
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Draft the release, or only the checksums for an existing draft
         uses: jreleaser/release-action@v2
         with:
           version: "1.27.0"
-          arguments: release
+          arguments: ${{ steps.draft.outputs.exists == 'true' && 'checksum' || 'release' }}
         env:
           JRELEASER_PROJECT_VERSION: ${{ needs.check.outputs.version }}
           JRELEASER_GITHUB_TOKEN: ${{ github.token }}
-          # A pushed tag stays as it is. Started by hand, JReleaser creates the tag on the commit that was built.
-          JRELEASER_SKIP_TAG: ${{ github.ref_type == 'tag' }}
           JRELEASER_BRANCH: ${{ github.ref_type == 'tag' && github.event.repository.default_branch || github.ref_name }}
+
+      - name: Add the installers to the existing draft
+        if: steps.draft.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          find installers out/jreleaser/checksums -type f \
+            \( -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.dmg' -o -name checksums_sha256.txt \) -print0 |
+            xargs -0 gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: JReleaser output
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: jreleaser
+          overwrite: true
           path: |
             out/jreleaser/trace.log
             out/jreleaser/output.properties
