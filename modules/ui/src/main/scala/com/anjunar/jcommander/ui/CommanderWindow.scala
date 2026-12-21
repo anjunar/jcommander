@@ -80,7 +80,7 @@ final case class CommanderServices(
     * menu's own column; the keymap keeps handling the key.
     */
   def commandItems(ids: String*)(using AbstractComponent, I18nRuntime): Unit =
-    ids.foreach {
+    CommanderServices.offeredItems(ids, commands.offered).foreach {
       case CommanderServices.Separator => separatorMenuItem()
       case id =>
         val hint = keymap.primaryShortcut(id).asObservable.map[String](_.fold("")(Texts.keyLabel))
@@ -110,6 +110,13 @@ final case class CommanderServices(
 object CommanderServices:
   /** Separates groups in [[CommanderServices.commandItems]]. */
   val Separator = "-"
+
+  /** The menu entries this system offers, without separators that no longer separate anything. */
+  def offeredItems(ids: Seq[String], offered: String => Boolean): Seq[String] =
+    val kept = ids.filter(id => id == Separator || offered(id))
+    kept.foldLeft(Vector.empty[String]) { (acc, id) =>
+      if id == Separator && (acc.isEmpty || acc.last == Separator) then acc else acc :+ id
+    }.reverse.dropWhile(_ == Separator).reverse
 
   /** Context menu of entries in the list, brief and thumbnail displays. */
   val EntryContextMenu: Seq[String] = Seq(

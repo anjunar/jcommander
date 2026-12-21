@@ -289,13 +289,15 @@ class FxSearchDialog(searches: SearchService, store: StateStore, keymap: Keymap)
     pane.getStyleClass.add("search-dialog")
     pane.setContent(content)
     pane.setPrefSize(820, 620)
-    val openTab = new ButtonType(i18n"Open as tab".resolveNow, ButtonBar.ButtonData.OTHER)
+    val openTab = new ButtonType(i18n"Open as tab".resolveNow, ButtonBar.ButtonData.OK_DONE)
     val goTo    = new ButtonType(i18n"Go to file".resolveNow, ButtonBar.ButtonData.OTHER)
     val close   = new ButtonType(i18n"Close".resolveNow, ButtonBar.ButtonData.CANCEL_CLOSE)
     pane.getButtonTypes.setAll(openTab, goTo, close)
 
     val openTabButton = pane.lookupButton(openTab).asInstanceOf[Button]
     openTabButton.getStyleClass.add("primary")
+    // The main action of the row, but Enter keeps its own meaning (search, go to the hit) below.
+    openTabButton.setDefaultButton(false)
     openTabButton.disableProperty().bind(computed { model.job().isEmpty }.asObservableBoolean)
     openTabButton.addEventFilter(ActionEvent.ACTION, (event: ActionEvent) => if !model.openAsTab() then event.consume())
     val goToButton = pane.lookupButton(goTo).asInstanceOf[Button]
@@ -354,14 +356,13 @@ class FxSearchDialog(searches: SearchService, store: StateStore, keymap: Keymap)
     Iterator.iterate(node)(_.getParent).takeWhile(_ != null).exists(_ eq ancestor)
 
 /** Dialog pane whose button row starts with the virtual location of the results (`search:42`); the
-  * buttons keep the design's order on every platform.
+  * buttons follow the desktop's order like in every other dialog (DialogChrome).
   */
 private final class SearchPane extends DialogPane:
   override protected def createButtonBar(): Node =
     val buttons = super.createButtonBar()
     buttons match
       case bar: ButtonBar =>
-        bar.setButtonOrder(ButtonBar.BUTTON_ORDER_NONE)
         bar.setButtonMinWidth(88)
       case _ => ()
     val location = new Label

@@ -14,11 +14,22 @@ import com.anjunar.scalaee.reflection.annotation.reflect
 trait PointerPosition:
   def screenPosition: Option[(Double, Double)]
 
+/** What the program's windows know for the desktop integration; the UI implements it. */
+@reflect
+trait DesktopPresence:
+  /** Whether one of the program's windows has the keyboard focus. */
+  def focused: Boolean
+
+  /** The message in the language of the UI. */
+  def text(message: Message): String
+
 /** Shift+F10: the context menu of the operating system for the selected local entries (§8.3). */
 @Singleton
 class ShellCommands(shells: ShellService, vfs: Vfs, tasks: Tasks, pointer: PointerPosition) extends CommandSet:
   override def applicable(id: String, workspace: Workspace): Option[ReadOnlyProperty[Boolean]] =
     Option.when(id == "file.contextMenu")(Applicable.entries(workspace))
+
+  override def offered(id: String): Boolean = id != "file.contextMenu" || shells.hasContextMenu
 
   @Command("file.contextMenu")
   def contextMenu(selection: HasSelection, workspace: Workspace): Unit =
@@ -34,8 +45,9 @@ class ShellCommands(shells: ShellService, vfs: Vfs, tasks: Tasks, pointer: Point
         case Left(error)  => workspace.postNotice(error.toMessage)
       }
 
-/** Starts the integrations that watch the jobs: elevation after "access denied" (§6.4) and the
-  * progress of the taskbar button (§5.2). Installed once by the application.
+/** Starts the integrations that watch the jobs: elevation after "access denied" (§6.4), the
+  * progress of the taskbar button (§5.2) and a desktop notification when a file operation ends while
+  * no JCommander window has the focus. Installed once by the application.
   */
 @ApplicationScoped
 class PlatformIntegration(
@@ -45,17 +57,34 @@ class PlatformIntegration(
     interaction: Interaction,
     vfs: Vfs,
     tasks: Tasks,
-    changes: VfsChangeBus
+    changes: VfsChangeBus,
+    presence: DesktopPresence
 ):
   @volatile private var lastReported: Option[(TaskbarState, Long, Long)] = None
 
   def install(windowTitle: String): AutoCloseable =
-    val finished = jobs.onFinished(job => offerElevation(job))
+    val finished = jobs.onFinished { job =>
+      notifyEnded(job)
+      offerElevation(job)
+    }
     val progress = taskbarProgress(windowTitle)
     () =>
       finished.close()
       progress.close()
       if window.supported then report(windowTitle, (TaskbarState.None, 0L, 0L))
+
+  // --- notification (§5.2) ---
+
+  private def notifyEnded(job: OperationJob): Unit =
+    if window.supported && job.state.get != JobState.Cancelled && !presence.focused then
+      val title = presence.text(Message.of(s"command.${job.request.commandId}"))
+      val body = job.error.get match
+        case Some(error) => presence.text(error.toMessage)
+        case None        => presence.text(Message.of("notice.operationDone"))
+      tasks.run { _ =>
+        try window.showNotification(title, body)
+        catch case NonFatal(_) => false
+      }(_ => ())
 
   // --- elevation (§6.4) ---
 

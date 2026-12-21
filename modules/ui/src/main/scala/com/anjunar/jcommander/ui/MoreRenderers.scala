@@ -187,7 +187,8 @@ private final class InfoFacts(facts: Seq[InfoFact], language: I18nRuntime) exten
       }
     }
 
-private object InfoFacts:
+/** Titles of the facts of the info view and the properties dialog. */
+private[ui] object InfoFacts:
   def title(id: String): RuntimeMessage = id match
     case "name"        => i18n"Name"
     case "folder"      => i18n"Folder"
@@ -198,6 +199,11 @@ private object InfoFacts:
     case "attributes"  => i18n"Attributes"
     case "permissions" => i18n"Permissions"
     case "link"        => i18n"Link target"
+    case "contentType" => i18n"Content type"
+    case "created"     => i18n"Created"
+    case "accessed"    => i18n"Accessed"
+    case "owner"       => i18n"Owner"
+    case "group"       => i18n"Group"
     case "volume"      => i18n"Volume"
     case "free"        => i18n"Free space"
     case "error"       => i18n"Error"

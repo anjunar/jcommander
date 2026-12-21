@@ -145,6 +145,11 @@ trait WindowIntegration extends PlatformBackend:
   /** Progress of the main window's taskbar button; the window is found by its title. */
   def setProgress(windowTitle: String, state: TaskbarState, done: Long, total: Long): Unit
 
+  /** A desktop notification (Linux: `org.freedesktop.Notifications`); `false` when the system has
+    * none for this program.
+    */
+  def showNotification(summary: String, body: String): Boolean = false
+
 /** System clipboard for file lists including "cut" (Windows: `CF_HDROP` + "Preferred DropEffect").
   * The JavaFX clipboard is the fallback when no native backend is supported.
   */

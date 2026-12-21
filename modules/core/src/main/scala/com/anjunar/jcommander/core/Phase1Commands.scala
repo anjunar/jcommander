@@ -324,34 +324,34 @@ class AppAndSystemCommands(
       case Left(error) => workspace.postNotice(error.toMessage)
     }
 
+  /** The system's properties window where there is one (Windows, macOS); otherwise JCommander's own
+    * (§5.2): name, type, place, size, times, owner and permissions, which can be changed for a local
+    * file on a POSIX file system.
+    */
   @Command("file.properties")
   def showProperties(selection: HasSelection): Unit =
     selection.cursor.get.filterNot(_.isParentLink).foreach { item =>
-      tasks.run(_ => vfs.localPath(item.location).exists(p => shells.supported && shells.showProperties(p))) {
-        case Right(true)  => ()
-        case Right(false) => showPortableProperties(item)
-        case Left(error)  => interaction.showError(Message.of("dialog.error.title"), error.toMessage)
+      tasks.run { _ =>
+        if vfs.localPath(item.location).exists(p => shells.supported && shells.showProperties(p)) then None
+        else Some(EntryPropertiesReader.read(item, vfs.localPath(item.location), formatLocale))
+      } {
+        case Right(None)             => ()
+        case Right(Some(properties)) => editProperties(item, properties)
+        case Left(error)             => interaction.showError(Message.of("dialog.error.title"), error.toMessage)
       }
     }
 
-  private def showPortableProperties(item: Item): Unit =
-    val locale = GeneralSettings.formatLocale(stateStore.state.settings.get.general.get.locale.get)
-    val date = item.entry.modified.fold("–") { inst =>
-      DateTimeFormatter
-        .ofLocalizedDateTime(FormatStyle.SHORT)
-        .withLocale(locale)
-        .withZone(ZoneId.systemDefault())
-        .format(inst)
-    }
-    val size = if item.isDirectory then "–" else item.entry.size.fold("–")(b => s"$b B")
-    val flags = item.entry.attributes.flagsString(item.entry.kind)
-    interaction.showInfo(
-      Message.of("command.file.properties"),
-      Message.of(
-        "dialog.properties.details",
-        "path"  -> item.location.displayString,
-        "date"  -> date,
-        "size"  -> size,
-        "flags" -> (if flags.isEmpty then "–" else flags)
-      )
-    )
+  private def formatLocale: Locale =
+    GeneralSettings.formatLocale(stateStore.state.settings.get.general.get.locale.get)
+
+  private def editProperties(item: Item, properties: EntryProperties): Unit =
+    for
+      changed <- interaction.showProperties(properties)
+      path <- vfs.localPath(item.location)
+      if properties.permissions.exists(_ != changed)
+    do
+      // The folder's watcher shows the new permissions in the list.
+      tasks.run(_ => EntryPropertiesReader.setPermissions(path, changed)) {
+        case Right(())   => ()
+        case Left(error) => interaction.showError(Message.of("dialog.error.title"), error.toMessage)
+      }

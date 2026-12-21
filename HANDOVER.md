@@ -1,5 +1,17 @@
 # Handover: `JCommander`
 
+## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
+
+**Auftrag (2026-12-21):** die berechtigten Punkte einer Kritik zur Linux-Version beheben, Ziel 1.0.1. Zweig `claude/linux-desktop-fixes`, Release 1.0.0 unverändert.
+
+- **Fensterrahmen:** `Main.enableWindowHeader` schaltet das HeaderBar-Preview nur noch unter Windows und macOS ein (`Main.ownWindowFrame`). Unter Linux bleibt die Dekoration des Fenstermanagers (Schatten, Knopfreihenfolge, Shade, Fensterregeln); der eigene Kopf ist eine Leiste darunter. Dialoge lassen dann ihren Kopf weg (`DialogChrome`, Stilklasse `native-title`), der Titel steht im nativen Rahmen. `-Djavafx.enablePreview=true` holt den eigenen Rahmen zurück.
+- **Knopfreihenfolge:** `DesktopConventions` setzt unter Plasma (`XDG_CURRENT_DESKTOP` enthält KDE oder `KDE_FULL_SESSION`) die KDE-Reihenfolge, sonst bleibt die von JavaFX. Such- und Vergleichsdialog erzwingen kein `BUTTON_ORDER_NONE` mehr; „Als Tab öffnen“ und „Synchronisieren“ sind `OK_DONE`, aber nicht Enter-Knopf. Host-Key-Dialog: bei geändertem Schlüssel ist Abbrechen der Enter-Knopf und hat den Fokus.
+- **Kontextmenü des Systems:** `ShellService.hasContextMenu` (nur Windows), `CommandSet.offered`/`CommandRegistry.offered`; Menüs und Palette lassen nicht angebotene Befehle weg (`CommanderServices.offeredItems`).
+- **Eigenschaften:** `EntryPropertiesReader` + `Interaction.showProperties`: Name, Ort, Typ, Inhaltstyp, Größe, Inhalt, Zeiten, Besitzer, Gruppe, Rechte; Rechte lokal per Kästchen änderbar. Neue Texte in allen 16 Sprachen.
+- **D-Bus:** `SessionBus` spricht das Protokoll selbst über den Unix-Socket (kein `gdbus` mehr), eine Verbindung für die Programmdauer. `LauncherEntryIntegration` sendet darüber den Fortschritt und `showNotification` (org.freedesktop.Notifications). `PlatformIntegration` meldet Ende/Fehler einer Dateioperation, wenn kein JCommander-Fenster den Fokus hat (`DesktopPresence`, in der UI `FxDesktopPresence`).
+- **Pakete:** zusätzlich `jcommander-<version>-linux-<arch>.tar.gz` mit `install-desktop-entry.sh`; Workflow lädt es hoch und hängt es an den Release-Entwurf. README: Linux-Verhalten und Barrierefreiheit (Orca erreicht JavaFX unter Linux nicht).
+- **Geprüft** in einem Linux-Container mit Xvfb: `app/cdiValidate`, alle Tests; der D-Bus-Test läuft gegen einen echten `dbus-daemon`. **Offen:** von Hand auf Plasma prüfen (Rahmen, Knopfreihenfolge, Taskleistenbalken, Benachrichtigung), Native Image und tar.gz in GitHub Actions bauen.
+
 ## Laufende Arbeit: Ember 3 (Word- und Markdown-Editor) · Stand 2026-12-18, 11:25
 
 > Dieser Abschnitt wird während der Arbeit fortgeschrieben. Alles darunter beschreibt den Stand **vor** der Integration.

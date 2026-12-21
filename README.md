@@ -68,6 +68,12 @@ The build puts the DLL into `target/native/windows-x64`, which is where a start 
 
 Neither needs a native library of its own. They call programs of the system, for example `gio`, `pkexec` and `secret-tool` on Linux or `osascript` and `security` on macOS, or stay within the JVM.
 
+On Linux, JCommander keeps the window manager's title bar and frame, so shadows, the button order, shading and window rules of the desktop apply; its own header becomes a bar below it (`-Djavafx.enablePreview=true` brings back JavaFX's client-side frame). Dialog buttons follow KDE's order on Plasma and GNOME's order elsewhere. Progress on the task bar button (Unity LauncherEntry, as the Plasma task manager and Dash to Dock read it) and a desktop notification when a file operation ends in the background go over one connection to the D-Bus session bus. Linux has no system context menu for files that another program could open, so that entry is not offered there; Properties is JCommander's own dialog, with owner, group, times and editable permissions.
+
+### Accessibility
+
+JavaFX talks to screen readers on Windows (UI Automation, for example Narrator) and on macOS (VoiceOver). On Linux, JavaFX has no bridge to AT-SPI, so Orca cannot read JCommander's windows. This is a limit of the toolkit, not something the application can switch on.
+
 ## Installers
 
 JCommander is shipped only as a native image, without a Java runtime. Native Image cannot compile for another system, so each installer is built on its own system.
@@ -82,7 +88,7 @@ JCommander is shipped only as a native image, without a Java runtime. Native Ima
 | --- | --- | --- |
 | Windows x64 | MSI | Visual Studio with the C++ tools for x64, CMake, WiX Toolset 7 with the extension `WixToolset.UI.wixext` |
 | macOS (Apple Silicon, Intel with GraalVM 25.0.1) | DMG | Xcode command line tools |
-| Linux | DEB and/or RPM | C toolchain, development packages for GTK 3, X11 and OpenGL, `dpkg-deb` and/or `rpmbuild` |
+| Linux | DEB and/or RPM, and a tar.gz | C toolchain, development packages for GTK 3, X11 and OpenGL, `dpkg-deb` and/or `rpmbuild` |
 
 The package version follows the version of the build; `-Djcommander.packageVersion=…` overrides it. The installers are not signed with a certificate, and the DMG is only signed ad hoc. macOS therefore blocks the first start of a downloaded copy. After moving JCommander to Applications, this command allows it:
 
@@ -90,7 +96,9 @@ The package version follows the version of the build; `-Djcommander.packageVersi
 xattr -dr com.apple.quarantine /Applications/JCommander.app
 ```
 
-The Linux build also runs in Docker. The image in [packaging/linux](packaging/linux/Dockerfile) contains GraalVM, sbt and all packages. Docker needs at least 12 GB of memory for it. The DEB and RPM end up in `target/linux/installer`.
+The tar.gz needs no installation: unpack it anywhere and start `JCommander` in its folder. `install-desktop-entry.sh` in the same folder adds the menu entry and the icons for the current user, and `--remove` takes them away again. The DEB and RPM install to `/opt/jcommander` with a menu entry; they depend on the GTK 3, OpenGL and X11 libraries that JavaFX links against.
+
+The Linux build also runs in Docker. The image in [packaging/linux](packaging/linux/Dockerfile) contains GraalVM, sbt and all packages. Docker needs at least 12 GB of memory for it. The DEB, RPM and tar.gz end up in `target/linux/installer`.
 
 ```powershell
 docker build -t jcommander-linux-build packaging/linux

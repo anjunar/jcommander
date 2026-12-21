@@ -12,7 +12,7 @@ import com.anjunar.jcommander.core.{
   Workspace
 }
 import com.anjunar.jcommander.document.EmberLanguages
-import com.anjunar.jcommander.spi.Interaction
+import com.anjunar.jcommander.spi.{Interaction, Os}
 import com.anjunar.jcommander.state.{StartupConfig, StateStore}
 import com.anjunar.jcommander.ui.{CommanderServices, CommanderWindow, CommanderWindows, ViewRenderers}
 import com.anjunar.scalaee.ui.javafx.component.FxRuntime
@@ -80,8 +80,19 @@ object Main:
   /** The own window header replaces the native title bar through JavaFX's `HeaderBar` preview, which
     * must be enabled before JavaFX starts. An explicit `-Djavafx.enablePreview=false` keeps the
     * native title bar.
+    *
+    * Not on Linux and the BSDs: there the preview draws the whole frame itself, so the window
+    * manager's decoration is gone, and with it the shadow, its button order, shading and the window
+    * menu. The header then becomes an ordinary bar below the native title bar.
+    * `-Djavafx.enablePreview=true` still opts in.
     */
   private def enableWindowHeader(): Unit =
-    if System.getProperty("javafx.enablePreview") == null then
+    if Main.ownWindowFrame(System.getProperty("javafx.enablePreview"), Os.current) then
       System.setProperty("javafx.enablePreview", "true")
       System.setProperty("javafx.suppressPreviewWarning", "true")
+
+  /** Whether JCommander turns on the preview for its own window frame: only where nobody decided,
+    * and only on Windows and macOS, where the system still draws shadow and border around it.
+    */
+  private[app] def ownWindowFrame(explicit: String | Null, os: Os): Boolean =
+    explicit == null && (os == Os.Windows || os == Os.MacOs)

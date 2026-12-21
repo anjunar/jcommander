@@ -162,6 +162,7 @@ object Texts:
       case "clipboard.unavailable"        => i18n"Could not write these files to the system clipboard."
       case "notice.favoriteAdded"         => i18n"Favorite added"
       case "notice.favoriteRemoved"       => i18n"Favorite removed"
+      case "notice.operationDone"         => i18n"Finished"
       case "notice.unsupportedRemoteOpen" =>
         i18n"${named("path", arg("path"))} is not a local file: F3 views it, F4 edits it, F5 copies it here."
       case "state.corruptConfig" =>

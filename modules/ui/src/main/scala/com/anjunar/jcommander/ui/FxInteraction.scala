@@ -34,8 +34,9 @@ import scala.jdk.OptionConverters.*
 
 import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.presentation.RowFormatting
-import com.anjunar.jcommander.core.{PointerPosition, RemoteCommands, RemoteConnectChoice, RemoteConnectDialog}
+import com.anjunar.jcommander.core.{DesktopPresence, PointerPosition, RemoteCommands, RemoteConnectChoice, RemoteConnectDialog}
 import com.anjunar.jcommander.spi.{
+  EntryProperties,
   FavoriteChoice,
   HostKeyDecision,
   HostKeyQuestion,
@@ -59,7 +60,10 @@ import com.anjunar.scalaee.ui.javafx.stage.{PopoverPlacement, PopoverWindow, Win
 import com.anjunar.scalaee.cdi.inject.Singleton
 
 /** Frame shared by all JavaFX dialogs: the window header with the title instead of the native title
-  * bar, the focused window as owner and its stylesheets and theme.
+  * bar, the buttons in the desktop's order, the focused window as owner and its stylesheets and theme.
+  *
+  * Where the native title bar stays (Linux, §3.8), it already carries the title: the header is then
+  * left out of the pane, and only handed back so that callers can still fill it.
   */
 private[ui] object DialogChrome:
   def prepare(dialog: Dialog[?], title: String): WindowHeaderBar =
@@ -68,6 +72,10 @@ private[ui] object DialogChrome:
     dialog.setGraphic(null)
     dialog.getDialogPane.getStyleClass.add("jc-dialog")
     val header = DialogHeader.install(dialog)
+    if !header.native then
+      dialog.getDialogPane.setHeader(null)
+      dialog.getDialogPane.getStyleClass.add("native-title")
+    DesktopConventions.applyButtonOrder(dialog)
     Window.getWindows.asScala.find(_.isFocused).foreach { owner =>
       dialog.initOwner(owner)
       dialog.getDialogPane.getStylesheets.setAll(owner.getScene.getStylesheets)
@@ -182,6 +190,62 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
 
   override def confirm(title: Message, prompt: Message): Boolean =
     alert(Alert.AlertType.CONFIRMATION, title, prompt)
+
+  override def showProperties(properties: EntryProperties): Option[String] =
+    given I18nRuntime = language
+    val facts = new GridPane
+    facts.getStyleClass.add("properties-grid")
+    facts.setHgap(18)
+    facts.setVgap(6)
+    properties.facts.zipWithIndex.foreach { case ((id, value), row) =>
+      val caption = text(InfoFacts.title(id).resolveNow, "muted")
+      // Values can be selected and copied, but not edited.
+      val field = styled(new TextField(Texts.of(value).resolveNow), "properties-value")
+      field.setEditable(false)
+      field.setFocusTraversable(false)
+      facts.addRow(row, caption, field)
+      GridPane.setHgrow(field, Priority.ALWAYS)
+    }
+    val editor = properties.permissions.map(PermissionsEditor(_))
+    val content = column(16, (facts +: editor.map(_.node).toSeq)*)
+    val dialog = new Dialog[String]
+    dialog.getDialogPane.setContent(content)
+    dialog.getDialogPane.setPrefWidth(520)
+    editor match
+      case Some(permissions) =>
+        val apply = button(i18n"Apply", ButtonBar.ButtonData.OK_DONE)
+        dialog.getDialogPane.getButtonTypes.setAll(apply, button(i18n"Close", ButtonBar.ButtonData.CANCEL_CLOSE))
+        dialog.setResultConverter(result => if result == apply then permissions.value else null)
+      case None =>
+        dialog.getDialogPane.getButtonTypes.setAll(button(i18n"Close", ButtonBar.ButtonData.CANCEL_CLOSE))
+        dialog.setResultConverter(_ => null)
+    prepare(dialog, s"${Texts.command("file.properties").resolveNow} – ${properties.name}").showAndWait().toScala
+
+  /** Read, write and execute for owner, group and others, as check boxes, with the octal value. */
+  private final class PermissionsEditor(initial: String)(using I18nRuntime):
+    private val boxes = Vector.tabulate(9) { index =>
+      val box = new CheckBox
+      box.setSelected(initial.lift(index).exists(_ != '-'))
+      box
+    }
+    private val octal = text("", "mono", "muted")
+
+    def value: String =
+      boxes.zipWithIndex.map((box, index) => if box.isSelected then "rwx".charAt(index % 3) else '-').mkString
+
+    val node: VBox =
+      val grid = new GridPane
+      grid.getStyleClass.add("permissions-grid")
+      grid.setHgap(18)
+      grid.setVgap(4)
+      grid.addRow(0, new Region, text(i18n"Read".resolveNow, "muted"), text(i18n"Write".resolveNow, "muted"), text(i18n"Execute".resolveNow, "muted"))
+      Seq(i18n"Owner", i18n"Group", i18n"Others").zipWithIndex.foreach { (who, row) =>
+        grid.addRow(row + 1, (text(who.resolveNow) +: boxes.slice(row * 3, row * 3 + 3))*)
+      }
+      def update(): Unit = octal.setText(s"$value  (${com.anjunar.jcommander.core.EntryPropertiesReader.octal(value)})")
+      boxes.foreach(_.selectedProperty().addListener((_, _, _) => update()))
+      update()
+      column(6, text(InfoFacts.title("permissions").resolveNow, "dialog-caption"), grid, octal)
 
   override def choose(title: Message, prompt: Message, details: Seq[Message], answers: Seq[Message]): Option[Int] =
     given I18nRuntime = language
@@ -756,6 +820,12 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
     dialog.getDialogPane.setContent(column(12, (sentence +: prints)*))
     dialog.getDialogPane.setPrefWidth(560)
     dialog.getDialogPane.getButtonTypes.setAll(once, always, reject)
+    // A changed key may mean an attack: Enter must not trust it for good, it cancels instead.
+    if changed then
+      dialog.getDialogPane.lookupButton(always).asInstanceOf[Button].setDefaultButton(false)
+      val cancel = dialog.getDialogPane.lookupButton(reject).asInstanceOf[Button]
+      cancel.setDefaultButton(true)
+      dialog.setOnShown(_ => cancel.requestFocus())
     dialog.setResultConverter { result =>
       if result == always then HostKeyDecision.AcceptAndRemember
       else if result == once then HostKeyDecision.AcceptOnce
@@ -969,3 +1039,19 @@ class FxPointerPosition extends PointerPosition:
     else
       val point = new javafx.scene.robot.Robot().getMousePosition
       Some(point.getX -> point.getY)
+/** Focus and language of the JavaFX windows for the desktop integration (notifications, §5.2). */
+@Singleton
+class FxDesktopPresence(store: StateStore) extends DesktopPresence:
+  override def focused: Boolean =
+    def anyFocused = Window.getWindows.asScala.exists(_.isFocused)
+    if Platform.isFxApplicationThread then anyFocused
+    else
+      val task = new java.util.concurrent.FutureTask[Boolean](() => anyFocused)
+      Platform.runLater(task)
+      // Without an answer from the FX thread the window counts as focused: no notification then.
+      try task.get(2, java.util.concurrent.TimeUnit.SECONDS)
+      catch case scala.util.control.NonFatal(_) => true
+
+  override def text(message: Message): String =
+    given I18nRuntime = Languages.createRuntime(Some(store.state.settings.get.general.get.locale.get))
+    Texts.of(message).resolveNow

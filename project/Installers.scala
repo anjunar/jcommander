@@ -8,7 +8,8 @@ import scala.sys.process.Process
   *     runtime the executable needs beside it.
   *   - macOS: `JCommander.app` in a DMG (`hdiutil`), signed ad hoc where `codesign` exists.
   *   - Linux: a DEB (`dpkg-deb`) and/or an RPM (`rpmbuild`), as the system's tools allow, into `/opt/jcommander` with a
-  *     menu entry and the icon in the hicolor theme.
+  *     menu entry and the icon in the hicolor theme; and always a tar.gz to unpack anywhere, with a script that adds
+  *     the menu entry for the current user.
   * The icon is `packaging/icons` in each system's format.
   */
 object Installers {
@@ -56,7 +57,7 @@ object Installers {
           Option.when(onPath("rpmbuild"))(linuxRpm(linuxTree(base, image, linuxWindowClass, stage / "rpm-root"), v, stage, dest, log))
         ).flatten
         if (built.isEmpty) sys.error("Neither dpkg-deb nor rpmbuild is installed: no Linux package can be built.")
-        built
+        built :+ linuxTarball(base, image, v, linuxWindowClass, stage, dest, log)
     }
   }
 
@@ -222,6 +223,74 @@ object Installers {
       root / "usr" / "share" / "icons" / "hicolor" / "scalable" / "apps" / "jcommander.svg"
     )
     root
+  }
+
+  /** `jcommander-<version>-linux-<machine>.tar.gz`: the program in one folder that runs where it is unpacked, the
+    * icons, and `install-desktop-entry.sh`, which adds the menu entry and the icons to the current user's
+    * `~/.local/share` (`--remove` takes them away again).
+    */
+  private def linuxTarball(base: File, image: File, version: String, windowClass: String, stage: File, dest: File, log: Logger): File = {
+    val name = s"jcommander-$version-linux-$machine"
+    val dir  = stage / "tar" / name
+    copyInto(shipped(image, Os.Linux), dir)
+    Seq(16, 24, 32, 48, 64, 128, 256, 512).foreach { size =>
+      IO.copyFile(base / "packaging" / "icons" / "png" / s"jcommander-$size.png", dir / "icons" / s"jcommander-$size.png")
+    }
+    IO.copyFile(base / "packaging" / "icons" / "jcommander.svg", dir / "icons" / "jcommander.svg")
+    val script = dir / "install-desktop-entry.sh"
+    IO.write(script, linuxDesktopEntryScript(windowClass))
+    script.setExecutable(true, false)
+    IO.write(
+      dir / "README.txt",
+      s"""JCommander $version for Linux ($machine)
+         |
+         |Run ./JCommander from this folder; it needs no installation and no Java.
+         |./install-desktop-entry.sh adds it to your application menu; ./install-desktop-entry.sh --remove undoes that.
+         |
+         |Needed from the system: GTK 3, OpenGL (libGL), libXtst, libXxf86vm, FreeType and Fontconfig, which JavaFX uses.
+         |""".stripMargin
+    )
+    val tarball = dest / s"$name.tar.gz"
+    run(Seq("tar", "--owner=0", "--group=0", "-czf", tarball.getAbsolutePath, "-C", (stage / "tar").getAbsolutePath, name), stage, log)
+    tarball
+  }
+
+  /** The script of the tar.gz that writes the menu entry for the folder it stands in. */
+  private def linuxDesktopEntryScript(windowClass: String): String = {
+    val sizes = "16 24 32 48 64 128 256 512"
+    Seq(
+      "#!/bin/sh",
+      "# Adds JCommander to the application menu of the current user, for the program in this folder.",
+      "# Run it again after moving the folder; --remove takes the entry and the icons away.",
+      "set -eu",
+      "here=$(cd \"$(dirname \"$0\")\" && pwd)",
+      "data=${XDG_DATA_HOME:-$HOME/.local/share}",
+      "entry=\"$data/applications/jcommander.desktop\"",
+      "if [ \"${1:-}\" = \"--remove\" ]; then",
+      "  rm -f \"$entry\" \"$data/icons/hicolor/scalable/apps/jcommander.svg\"",
+      s"  for size in $sizes; do rm -f " + "\"$data/icons/hicolor/${size}x${size}/apps/jcommander.png\"; done",
+      "else",
+      s"  for size in $sizes; do",
+      "    mkdir -p \"$data/icons/hicolor/${size}x${size}/apps\"",
+      "    cp \"$here/icons/jcommander-$size.png\" \"$data/icons/hicolor/${size}x${size}/apps/jcommander.png\"",
+      "  done",
+      "  mkdir -p \"$data/icons/hicolor/scalable/apps\" \"$data/applications\"",
+      "  cp \"$here/icons/jcommander.svg\" \"$data/icons/hicolor/scalable/apps/jcommander.svg\"",
+      "  cat > \"$entry\" <<EOF",
+      "[Desktop Entry]",
+      "Type=Application",
+      "Name=JCommander",
+      s"Comment=$Description",
+      "Exec=\"$here/JCommander\"",
+      "Icon=jcommander",
+      s"StartupWMClass=$windowClass",
+      "Terminal=false",
+      "Categories=System;FileTools;FileManager;Utility;",
+      "EOF",
+      "fi",
+      "if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database \"$data/applications\" || true; fi",
+      ""
+    ).mkString("\n")
   }
 
   private def machine: String = sys.props("os.arch") match {

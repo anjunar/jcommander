@@ -32,6 +32,12 @@ trait CommandSet:
     */
   def available(id: String): Option[ReadOnlyProperty[Boolean]] = None
 
+  /** Whether this system has the command `id` at all, such as the system context menu only where there is one.
+    * Menus and the command palette leave out what is not offered; a key still runs it, so that it can say why it
+    * does nothing.
+    */
+  def offered(id: String): Boolean = true
+
   /** Whether the command `id` has something to work on in the context now ([[Applicable]]); `None`: whenever it can
     * run. Menus, buttons and the command palette follow it; a key runs the command regardless, so that it can say why
     * it does nothing.
@@ -57,6 +63,9 @@ trait CommandRegistry:
 
   /** The title of a command that is no `@Command` method (a tool's name); the UI titles the others. */
   def dynamicTitle(id: String): Option[String] = None
+
+  /** Whether menus and the palette show the command on this system ([[CommandSet.offered]]). */
+  def offered(id: String): Boolean = true
 
 @ApplicationScoped
 class ReflectiveCommandRegistry(
@@ -85,6 +94,10 @@ class ReflectiveCommandRegistry(
     private val applicability: Option[ReadOnlyProperty[Boolean]] = bean match
       case set: CommandSet => set.applicable(id, workspace)
       case _               => None
+
+    val offered: Boolean = bean match
+      case set: CommandSet => set.offered(id)
+      case _               => true
 
     def available: Boolean = availability.forall(_.get)
 
@@ -169,13 +182,15 @@ class ReflectiveCommandRegistry(
 
   override def dynamicTitle(id: String): Option[String] = dynamic(id).flatMap(_.title(id))
 
+  override def offered(id: String): Boolean = commandsById.get(id).forall(_.offered)
+
   override def enabled(id: String): ReadOnlyProperty[Boolean] =
     commandsById.get(id).map(_.enabledProp).orElse(dynamic(id).map(_.enabled(id))).getOrElse(disabledConst)
 
   override def canExecuteNow(id: String): Boolean =
     commandsById.get(id) match
       case Some(bound) =>
-        bound.available && bound.applicableNow && bound.resolveArguments(workspace.activeView.get, workspace.targetView.get).isDefined
+        bound.offered && bound.available && bound.applicableNow && bound.resolveArguments(workspace.activeView.get, workspace.targetView.get).isDefined
       case None        => dynamic(id).exists(_.canExecuteNow(id))
 
   override def execute(id: String): Boolean =

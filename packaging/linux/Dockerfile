@@ -1,4 +1,4 @@
-# The Linux build of JCommander (§13): native image, smoke test, DEB and RPM, on any machine with Docker.
+# The Linux build of JCommander (§13): native image, smoke test, DEB, RPM and tar.gz, on any machine with Docker.
 #
 #   docker build -t jcommander-linux-build packaging/linux
 #   docker run --rm -v "<repository>:/src:ro" -v "<home>/.ivy2/local:/root/.ivy2/local:ro" \

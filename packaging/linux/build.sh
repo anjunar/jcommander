@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs inside the image of packaging/linux/Dockerfile. /src is the repository (read-only), /out receives the results.
-# The arguments are sbt commands, `installer` by default: native image, its smoke test, then DEB and RPM.
+# The arguments are sbt commands, `installer` by default: native image, its smoke test, then DEB, RPM and tar.gz.
 set -euo pipefail
 
 # A copy of the sources, so the build neither writes into the Windows checkout nor mixes its target folders.
