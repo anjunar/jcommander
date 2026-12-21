@@ -1,0 +1,98 @@
+# JReleaser: WinGet, Scoop and Homebrew (ARCHITECTURE.md §13). .github/workflows/packages.yml runs it when a release is
+# published, because the manifests need public download addresses, which a draft does not have. The release itself comes
+# from jreleaser.yml. Run it from the root of the repository, with the installers of the release in installers/.
+project:
+  name: jcommander
+  description: Two-panel file manager
+  longDescription: A two-panel file manager for Windows, Linux and macOS with tabs, archives, SFTP, WebDAV, S3 and SMB, a viewer, an editor, file search and an embedded terminal.
+  authors:
+    - Patrick Bittner
+  vendor: Anjunar
+  copyright: Copyright © Anjunar
+  license: Proprietary
+  links:
+    homepage: https://github.com/anjunar/jcommander
+    bugTracker: https://github.com/anjunar/jcommander/issues
+    license: https://github.com/anjunar/jcommander/blob/master/packaging/windows/license.rtf
+  stereotype: DESKTOP
+  languages:
+    java:
+      groupId: com.anjunar
+      version: "25"
+
+release:
+  github:
+    owner: anjunar
+    name: jcommander
+    skipTag: true
+    skipRelease: true
+    changelog:
+      enabled: false
+
+distributions:
+  jcommander:
+    type: NATIVE_PACKAGE
+    executable:
+      name: JCommander
+      windowsExtension: exe
+    artifacts:
+      - path: "installers/JCommander-{{projectVersion}}-x64.msi"
+        platform: windows-x86_64
+      - path: "installers/JCommander-{{projectVersion}}-arm64.dmg"
+        platform: osx-aarch_64
+      - path: "installers/JCommander-{{projectVersion}}-x64.dmg"
+        platform: osx-x86_64
+        # One cask covers both Macs, but JReleaser accepts only one DMG: the workflow passes this one's checksum.
+        extraProperties:
+          skipBrew: true
+
+    # JReleaser only writes the manifest. It would clone the whole of winget-pkgs to push it, and open no pull request; the
+    # workflow submits it to Microsoft with wingetcreate.
+    winget:
+      active: ALWAYS
+      templateDirectory: packaging/jreleaser/templates/winget
+      defaultLocale: en-US
+      author: Patrick Bittner
+      moniker: jcommander
+      tags: [file-manager, two-panel, orthodox, sftp, archive]
+      # Changes with every build; the workflow reads it from the MSI.
+      productCode: "{{ Env.MSI_PRODUCT_CODE }}"
+      package:
+        identifier: Anjunar.JCommander
+        name: JCommander
+        version: "{{projectVersion}}"
+      publisher:
+        name: Anjunar
+        url: https://github.com/anjunar
+        supportUrl: https://github.com/anjunar/jcommander/issues
+      installer:
+        type: WIX
+        scope: MACHINE
+      repository:
+        active: NEVER
+
+    scoop:
+      active: ALWAYS
+      templateDirectory: packaging/jreleaser/templates/scoop
+      packageName: jcommander
+      repository:
+        active: ALWAYS
+        owner: anjunar
+        name: scoop-bucket
+        tagRepository: false
+        commitMessage: "jcommander {{projectVersion}}"
+
+    brew:
+      active: ALWAYS
+      templateDirectory: packaging/jreleaser/templates/brew
+      repository:
+        active: ALWAYS
+        owner: anjunar
+        name: homebrew-tap
+        tagRepository: false
+        commitMessage: "jcommander {{projectVersion}}"
+      cask:
+        enabled: true
+        name: jcommander
+        displayName: JCommander
+        appName: JCommander.app

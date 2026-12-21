@@ -7,6 +7,11 @@
 - **1.0.2** ist so am 2026-12-21 erschienen. Dabei gefunden: JReleaser pusht für einen Entwurf kein Tag (es entstand erst beim Veröffentlichen) und findet bestehende Entwürfe nicht. Jetzt setzt der Workflow das Tag, und ein erneuter Lauf ergänzt den Entwurf per `gh release upload`. Das Apple-Silicon-Image blieb im ersten Lauf in der Analyse hängen, der zweite war grün.
 - **Offen:** Tag und Ergänzen eines Entwurfs beim nächsten Release in Actions prüfen.
 
+## Laufende Arbeit: WinGet, Scoop, Homebrew · Stand 2026-12-21
+
+- `packages.yml` erzeugt mit JReleaser die Manifeste, testet sie auf Windows und macOS und veröffentlicht sie nach jedem veröffentlichten Release (ARCHITECTURE §13). Für ein vorhandenes Release: *Actions → Packages → Run workflow* mit Tag und Haken **publish**.
+- **Offen:** Secret `PACKAGES_TOKEN` anlegen, 1.0.2 veröffentlichen, den ersten Pull Request bei `microsoft/winget-pkgs` begleiten (CLA, Prüfung). Danach die Installationsbefehle ins README.
+
 ## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
 
 **Auftrag (2026-12-21):** die berechtigten Punkte einer Kritik zur Linux-Version beheben, Ziel 1.0.1. Zweig `claude/linux-desktop-fixes`, Release 1.0.0 unverändert.
