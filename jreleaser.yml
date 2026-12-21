@@ -1,0 +1,60 @@
+# JReleaser (https://jreleaser.org): the GitHub release of the installers (ARCHITECTURE.md §13).
+# The workflow .github/workflows/installers.yml runs it in its release job, after the installers are built and downloaded
+# into installers/. The version comes from the workflow (JRELEASER_PROJECT_VERSION), taken from the tag or from build.sbt.
+# Try it locally without changing anything on GitHub: jreleaser config, or jreleaser release --dry-run.
+project:
+  name: jcommander
+  description: A two-panel file manager for Windows, Linux and macOS
+  longDescription: |
+    A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and JavaFX:
+    tabs, archives, SFTP/WebDAV/S3/SMB, viewer, editor, file search and an embedded terminal.
+  authors:
+    - Patrick Bittner
+  links:
+    homepage: https://github.com/anjunar/jcommander
+  inceptionYear: "2026"
+  stereotype: DESKTOP
+  languages:
+    java:
+      groupId: com.anjunar
+      version: "25"
+
+release:
+  github:
+    owner: anjunar
+    name: jcommander
+    tagName: "v{{projectVersion}}"
+    releaseName: "JCommander {{projectVersion}}"
+    # A draft first: the release is published by hand after a look at it, as before.
+    draft: true
+    # A tag that was pushed by hand already exists; the workflow sets JRELEASER_SKIP_TAG=true then. Otherwise JReleaser
+    # creates the tag on the commit that was built and pushes it.
+    overwrite: false
+    update:
+      enabled: true
+      sections: [ASSETS]
+    prerelease:
+      pattern: ".*-(alpha|beta|rc|M)[0-9.]*"
+    changelog:
+      formatted: ALWAYS
+      skipMergeCommits: true
+      links: true
+      format: "- {{commitShortHash}} {{commitTitle}}"
+      contributors:
+        enabled: false
+      hide:
+        uncategorized: false
+
+checksum:
+  # checksums_sha256.txt on the release, so downloads can be verified.
+  algorithms: [SHA_256]
+  individual: false
+
+files:
+  active: ALWAYS
+  globs:
+    - pattern: "installers/**/*.msi"
+    - pattern: "installers/**/*.deb"
+    - pattern: "installers/**/*.rpm"
+    - pattern: "installers/**/*.tar.gz"
+    - pattern: "installers/**/*.dmg"

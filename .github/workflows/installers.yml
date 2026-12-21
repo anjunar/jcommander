@@ -1,6 +1,9 @@
 # The installers of all systems (ARCHITECTURE.md §13): native image, its smoke test, then MSI, DEB/RPM and DMG.
-# Started by hand or by a version tag (v1.2.3), which also puts them into a draft of a GitHub release.
-# Publishing a draft made by hand creates its tag too: a tag whose release is already published builds nothing.
+# JReleaser (jreleaser.yml) puts them into a draft of a GitHub release, with a changelog and checksums, in two ways:
+# - Run workflow with "release" ticked: the version comes from build.sbt, and JReleaser creates the tag v<version> on
+#   the commit that was built. No tag has to be pushed by hand.
+# - Pushing a version tag (v1.2.3): the version comes from the tag, which JReleaser leaves as it is.
+# Publishing a draft is done by hand. A tag whose release is already published builds nothing.
 # The macOS runners are the fragile ones: the draft is made without a DMG if its job fails.
 name: Installers
 
@@ -12,6 +15,10 @@ on:
         type: choice
         options: [all, windows, linux, macos, macos-intel]
         default: all
+      release:
+        description: Draft a GitHub release of the version in build.sbt (tag v<version>, needs system "all")
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -28,16 +35,47 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.release.outputs.build }}
+      release: ${{ steps.release.outputs.release }}
+      version: ${{ steps.release.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: build.sbt
+          sparse-checkout-cone-mode: false
+
       - id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          SYSTEM: ${{ inputs.system }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ] && gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "build=false" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            release=true
+            # A published release is not built again. Its draft is, and JReleaser adds the installers to it.
+            if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Release $GITHUB_REF_NAME is already published, nothing to build."
+              exit 0
+            fi
           else
-            echo "build=true" >> "$GITHUB_OUTPUT"
+            version="$(sed -n 's/^version *:= *"\(.*\)".*/\1/p' build.sbt)"
+            release="${RELEASE:-false}"
+            if [ "$release" = true ]; then
+              if [ "$SYSTEM" != all ]; then
+                echo "::error::A release needs the installers of all systems: choose system \"all\"."
+                exit 1
+              fi
+              if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2>&1; then
+                echo "::error::Tag v$version exists already. Raise the version in build.sbt, or push the tag to rebuild its draft."
+                exit 1
+              fi
+            fi
           fi
+          echo "Version $version, release $release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
   windows:
     name: Windows x64 (MSI)
@@ -199,19 +237,42 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: GitHub release
-    if: "!cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' && needs.linux.result == 'success'"
-    needs: [windows, linux, macos]
+    name: GitHub release (JReleaser)
+    # The DMGs may be missing: the macOS runners are the fragile ones, and the draft is made without them then.
+    if: "!cancelled() && needs.check.outputs.release == 'true' && needs.windows.result == 'success' && needs.linux.result == 'success'"
+    needs: [check, windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      # The whole history: JReleaser writes the changelog from the commits since the previous tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8
         with:
           path: installers
-      - name: Create the draft
+
+      - name: Draft the release
+        uses: jreleaser/release-action@v2
+        with:
+          version: "1.27.0"
+          arguments: release
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          find installers -type f \( -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.dmg' \) -print0 |
-            xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --draft
+          JRELEASER_PROJECT_VERSION: ${{ needs.check.outputs.version }}
+          JRELEASER_GITHUB_TOKEN: ${{ github.token }}
+          # A pushed tag stays as it is. Started by hand, JReleaser creates the tag on the commit that was built.
+          JRELEASER_SKIP_TAG: ${{ github.ref_type == 'tag' }}
+          JRELEASER_BRANCH: ${{ github.ref_type == 'tag' && github.event.repository.default_branch || github.ref_name }}
+
+      - name: JReleaser output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jreleaser
+          path: |
+            out/jreleaser/trace.log
+            out/jreleaser/output.properties
+            out/jreleaser/release/CHANGELOG.md
+          if-no-files-found: ignore

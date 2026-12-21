@@ -1,5 +1,11 @@
 # Handover: `JCommander`
 
+## Laufende Arbeit: Releases mit JReleaser · Stand 2026-12-21
+
+- `jreleaser.yml` (JReleaser 1.27.0) und Job „GitHub release (JReleaser)“ in `installers.yml` ersetzen `gh release create`. Entwurf mit Installern, `checksums_sha256.txt` und Changelog (Commits seit dem vorigen Tag, ohne Merge-Commits).
+- Neu: *Actions → Installers → Run workflow* mit Haken **release** baut alles und legt Tag `v<version aus build.sbt>` plus Entwurf an, ohne Tag-Push von Hand. Ein gepushtes Tag `v*` funktioniert weiter (JReleaser lässt das Tag dann in Ruhe).
+- Geprüft: `jreleaser config` und `release --dry-run` lokal mit Platzhalterdateien, actionlint. **Offen:** erster echter Lauf in Actions.
+
 ## Laufende Arbeit: Linux-Desktop-Integration für 1.0.1 · Stand 2026-12-21
 
 **Auftrag (2026-12-21):** die berechtigten Punkte einer Kritik zur Linux-Version beheben, Ziel 1.0.1. Zweig `claude/linux-desktop-fixes`, Release 1.0.0 unverändert.
