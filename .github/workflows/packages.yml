@@ -168,11 +168,13 @@ jobs:
         env:
           JRELEASER_GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
 
-      # JReleaser only warns when it cannot push.
+      # JReleaser only warns when it cannot push. A clone, because the API does not know the branch of a new repository yet.
       - name: Check the repositories
         run: |
-          gh api repos/anjunar/scoop-bucket/contents/bucket/jcommander.json -H 'Accept: application/vnd.github.raw' | grep -F "\"version\": \"$VERSION\""
-          gh api repos/anjunar/homebrew-tap/contents/Casks/jcommander.rb -H 'Accept: application/vnd.github.raw' | grep -F "version \"$VERSION\""
+          git clone --quiet --depth 1 https://github.com/anjunar/scoop-bucket "$RUNNER_TEMP/scoop-bucket"
+          git clone --quiet --depth 1 https://github.com/anjunar/homebrew-tap "$RUNNER_TEMP/homebrew-tap"
+          grep -F "\"version\": \"$VERSION\"" "$RUNNER_TEMP/scoop-bucket/bucket/jcommander.json"
+          grep -F "version \"$VERSION\"" "$RUNNER_TEMP/homebrew-tap/Casks/jcommander.rb"
 
   publish-winget:
     name: Submit to WinGet
