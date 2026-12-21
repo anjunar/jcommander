@@ -355,6 +355,7 @@
 .dialog-header .window-header-start, .dialog-header .window-header-center { -fx-padding: 0 18 0 18; -fx-spacing: 10; }
 .window-title { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: -jc-text; }
 .jc-dialog > .content { -fx-padding: 6 18 8 18; }
+.jc-dialog.native-title > .content { -fx-padding: 16 18 8 18; }
 .jc-dialog > .button-bar > .container { -fx-padding: 8 12 12 12; }
 .dialog-title { -fx-font-size: 15px; -fx-font-weight: bold; }
 .dialog-subtitle { -fx-text-fill: -jc-muted; -fx-font-family: "Monospaced"; -fx-font-size: 11px; }
@@ -364,6 +365,8 @@
 .dialog-hint { -fx-font-size: 11px; }
 .mono { -fx-font-family: "Monospaced"; -fx-font-size: 12px; }
 .label.muted { -fx-text-fill: -jc-muted; }
+/* Properties dialog: values read like labels, but can be selected and copied. */
+.text-field.properties-value { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 2 0 2 0; -fx-text-fill: -jc-text; }
 .dialog-card {
   -fx-background-color: -jc-well; -fx-background-radius: 7;
   -fx-border-color: -jc-edge; -fx-border-radius: 7; -fx-padding: 10 12;

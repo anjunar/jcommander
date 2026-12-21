@@ -10,6 +10,7 @@ import scala.util.control.NonFatal
 
 import com.anjunar.jcommander.domain.{VfsError, VfsException}
 import com.anjunar.jcommander.spi.*
+import com.anjunar.scalaee.annotation.PreDestroy
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 
 /** Passwords in the Secret Service (GNOME Keyring, KWallet) through `secret-tool` of libsecret.
@@ -98,7 +99,10 @@ object GnomeFileClipboard:
     }
 
 /** Progress on the launcher button through the Unity LauncherEntry API, which the KDE task
-  * manager, Dash to Dock and Plank follow (§5.2 "Dock"). Sent with `gdbus`, at most twice a second.
+  * manager, Dash to Dock and Plank follow (§5.2 "Dock"), and desktop notifications
+  * (`org.freedesktop.Notifications`). Both go over one [[SessionBus]] connection that lives as long
+  * as the program: the task manager forgets an entry once the connection that sent it is gone.
+  * Progress is sent at most twice a second.
   */
 @Candidate
 @Backend(id = "launcher-entry", os = Os.Linux, priority = 150, native = true)
@@ -106,9 +110,12 @@ object GnomeFileClipboard:
 class LauncherEntryIntegration extends WindowIntegration:
   @volatile private var lastSent = 0L
   @volatile private var lastState: TaskbarState = TaskbarState.None
+  private var bus: Option[SessionBus] = None
+  private var lastAttempt = Long.MinValue
 
   override def probe(): Availability =
-    if SystemTools.onPath("gdbus") && Option(System.getenv("DBUS_SESSION_BUS_ADDRESS")).exists(_.nonEmpty) then Availability.Available
+    if SessionBus.socketPath(sys.env.get("DBUS_SESSION_BUS_ADDRESS"), sys.env.get("XDG_RUNTIME_DIR")).isDefined then
+      Availability.Available
     else Availability.Unavailable("no session bus")
 
   override def supported: Boolean = true
@@ -118,25 +125,77 @@ class LauncherEntryIntegration extends WindowIntegration:
     if state != lastState || now - lastSent > 500_000_000L then
       lastSent = now
       lastState = state
-      SystemTools.run(LauncherEntryIntegration.command(LauncherEntryIntegration.desktopId, state, done, total), timeoutSeconds = 5)
+      connection().foreach { connection =>
+        connection.signal(
+          LauncherEntryIntegration.ObjectPath,
+          LauncherEntryIntegration.Interface,
+          "Update",
+          "sa{sv}",
+          s"application://${LauncherEntryIntegration.desktopId}",
+          LauncherEntryIntegration.properties(state, done, total)
+        )
+      }
+
+  override def showNotification(summary: String, body: String): Boolean =
+    connection().exists { connection =>
+      connection.call(
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+        "Notify",
+        "susssasa{sv}i",
+        LauncherEntryIntegration.notification(summary, body)
+      )
+      true
+    }
+
+  /** The open connection, or a new one; after a failure the next attempt waits 30 seconds. */
+  private def connection(): Option[SessionBus] = synchronized {
+    bus.filter(_.isOpen).orElse {
+      val now = System.nanoTime()
+      if lastAttempt != Long.MinValue && now - lastAttempt < 30_000_000_000L then None
+      else
+        lastAttempt = now
+        bus = SessionBus.connect()
+        bus
+    }
+  }
+
+  @PreDestroy
+  def close(): Unit = synchronized {
+    bus.foreach(_.close())
+    bus = None
+  }
 
 object LauncherEntryIntegration:
-  /** The desktop file of the installed application; jpackage names it after the package. */
+  val ObjectPath = "/com/anjunar/jcommander/launcherentry"
+  val Interface  = "com.canonical.Unity.LauncherEntry"
+
+  /** The desktop file of the installed application (packaging writes `jcommander.desktop`). */
   def desktopId: String = System.getProperty("jcommander.desktopId", "jcommander.desktop")
 
-  def command(desktopId: String, state: TaskbarState, done: Long, total: Long): Seq[String] =
+  /** The properties of an `Update` signal: the bar, whether it shows, and "needs attention". */
+  def properties(state: TaskbarState, done: Long, total: Long): Map[String, SessionBus.Variant] =
     val visible = state != TaskbarState.None
     val fraction =
       if state == TaskbarState.Normal || state == TaskbarState.Paused || state == TaskbarState.Error then
         if total > 0 then math.max(0.0, math.min(1.0, done.toDouble / total)) else 0.0
       else 0.0
-    val urgent = state == TaskbarState.Error
-    val properties =
-      s"{'progress': <${f"$fraction%.4f".replace(',', '.')}>, 'progress-visible': <$visible>, 'urgent': <$urgent>}"
+    Map(
+      "progress"         -> SessionBus.Variant("d", fraction),
+      "progress-visible" -> SessionBus.Variant("b", visible),
+      "urgent"           -> SessionBus.Variant("b", state == TaskbarState.Error)
+    )
+
+  /** The arguments of `Notify`: the desktop entry lets the notification server show name and icon. */
+  def notification(summary: String, body: String): Seq[Any] =
     Seq(
-      "gdbus", "emit", "--session",
-      "--object-path", "/com/anjunar/jcommander/launcherentry",
-      "--signal", "com.canonical.Unity.LauncherEntry.Update",
-      s"application://$desktopId",
-      properties
+      "JCommander",
+      0,
+      "jcommander",
+      summary,
+      body,
+      Seq.empty[String],
+      Map("desktop-entry" -> SessionBus.Variant("s", desktopId.stripSuffix(".desktop"))),
+      -1
     )

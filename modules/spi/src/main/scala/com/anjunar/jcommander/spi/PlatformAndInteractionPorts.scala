@@ -51,6 +51,11 @@ trait ShellService extends PlatformBackend:
   /** "Open with…" chooser of the operating system; `false` when there is none. */
   def openWith(path: Path): Boolean = false
 
+  /** Whether the system has a context menu for files that [[showContextMenu]] can open; menus leave
+    * "System context menu" out otherwise.
+    */
+  def hasContextMenu: Boolean = false
+
   /** Native context menu at screen coordinates; `false` when there is none (§8.3). */
   def showContextMenu(paths: Seq[Path], screenX: Double, screenY: Double): Boolean = false
 
@@ -110,11 +115,22 @@ enum FavoriteChoice:
   case ToggleCurrent
   case NavigateTo(location: Location)
 
+/** What the properties dialog shows of an entry (§5.2): facts in order, each an id the UI titles
+  * ("name", "type", "size", "owner", …) and its value; `permissions` (`rwxr-x---`) when they can be
+  * changed.
+  */
+final case class EntryProperties(name: String, facts: Vector[(String, Message)], permissions: Option[String] = None)
+
 /** UI-free dialog and user-prompt port (§6.4). */
 @reflect
 trait Interaction:
   def showError(title: Message, detail: Message): Unit
   def showInfo(title: Message, detail: Message): Unit
+
+  /** Shows the properties of an entry; the new permissions when they were changed and applied. */
+  def showProperties(properties: EntryProperties): Option[String] =
+    showInfo(Message.of("command.file.properties"), Message.of("text.literal", "text" -> properties.name))
+    None
   def confirm(title: Message, prompt: Message): Boolean
   def askText(title: Message, prompt: Message, initial: String): Option[String]
 

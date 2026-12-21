@@ -384,12 +384,14 @@ class FxCompareDialog(
     pane.getStyleClass.addAll("search-dialog", "compare-dialog")
     pane.setContent(content)
     pane.setPrefSize(980, 660)
-    val synchronize = new ButtonType(i18n"Synchronize".resolveNow, ButtonBar.ButtonData.OTHER)
+    val synchronize = new ButtonType(i18n"Synchronize".resolveNow, ButtonBar.ButtonData.OK_DONE)
     val close       = new ButtonType(i18n"Close".resolveNow, ButtonBar.ButtonData.CANCEL_CLOSE)
     pane.getButtonTypes.setAll(synchronize, close)
 
     val syncButton = pane.lookupButton(synchronize).asInstanceOf[Button]
     syncButton.getStyleClass.add("primary")
+    // The main action of the row, but never on Enter: synchronizing can delete files.
+    syncButton.setDefaultButton(false)
     syncButton.disableProperty().bind(computed { !model.canSynchronize() }.asObservableBoolean)
     // Synchronizing keeps the dialog open: it compares again once the job ended.
     syncButton.addEventFilter(ActionEvent.ACTION, (event: ActionEvent) => { model.synchronize(); event.consume() })
@@ -476,7 +478,6 @@ private final class ComparePane extends DialogPane:
     val buttons = super.createButtonBar()
     buttons match
       case bar: ButtonBar =>
-        bar.setButtonOrder(ButtonBar.BUTTON_ORDER_NONE)
         bar.setButtonMinWidth(88)
       case _ => ()
     val summary = new Label

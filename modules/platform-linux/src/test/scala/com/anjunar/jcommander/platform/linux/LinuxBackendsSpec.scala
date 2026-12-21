@@ -136,10 +136,75 @@ final class LinuxBackendsSpec extends AnyFunSuite:
     assert(LinuxTerminals.external(dir, _ => false).isEmpty)
 
   test("launcher progress is sent as a Unity LauncherEntry signal"):
-    val command = LauncherEntryIntegration.command("jcommander.desktop", TaskbarState.Normal, 25, 100)
-    assert(command.contains("application://jcommander.desktop"))
-    assert(command.last == "{'progress': <0.2500>, 'progress-visible': <true>, 'urgent': <false>}")
-    assert(LauncherEntryIntegration.command("x.desktop", TaskbarState.None, 0, 0).last.contains("'progress-visible': <false>"))
+    val properties = LauncherEntryIntegration.properties(TaskbarState.Normal, 25, 100)
+    assert(properties("progress") == SessionBus.Variant("d", 0.25))
+    assert(properties("progress-visible") == SessionBus.Variant("b", true))
+    assert(properties("urgent") == SessionBus.Variant("b", false))
+    assert(LauncherEntryIntegration.properties(TaskbarState.None, 0, 0)("progress-visible") == SessionBus.Variant("b", false))
+    assert(LauncherEntryIntegration.properties(TaskbarState.Error, 1, 2)("urgent") == SessionBus.Variant("b", true))
+
+  test("D-Bus messages are marshalled with the alignment of the specification"):
+    assert(SessionBus.split("susssasa{sv}i") == Seq("s", "u", "s", "s", "s", "as", "a{sv}", "i"))
+    assert(SessionBus.split("a(yv)(s(ii))") == Seq("a(yv)", "(s(ii))"))
+    val out = SessionBus.Marshaller()
+    out.values("ya{sv}", Seq(7.toByte, Map("a" -> SessionBus.Variant("u", 5))))
+    // y, pad to 4, array length 16, pad to 8, key "a", variant signature "u", pad, 5
+    assert(out.bytes.toSeq == Seq[Int](7, 0, 0, 0, 16, 0, 0, 0, 1, 0, 0, 0, 'a', 0, 1, 'u', 0, 0, 0, 0, 5, 0, 0, 0).map(_.toByte))
+    val message = SessionBus.message(4, 3, None, "/a", "b.c", "D", "s", Seq("x"), expectReply = false)
+    assert(message.take(4).toSeq == Seq[Byte]('l', 4, 1, 1))
+    assert(message.length % 8 == 6) // header padded to 8, then the body: length 1, "x", NUL
+    val parsed = SessionBus.Unmarshaller(java.nio.ByteBuffer.wrap(message).order(java.nio.ByteOrder.LITTLE_ENDIAN)).message()
+    assert(parsed.body == Seq("x"))
+
+  test("the session bus address names the socket; an abstract one falls back to the runtime folder"):
+    assert(SessionBus.socketPath(Some("unix:path=/run/user/1000/bus"), None).contains(Paths.get("/run/user/1000/bus")))
+    assert(SessionBus.socketPath(Some("unix:path=/tmp/a%20b,guid=1"), None).contains(Paths.get("/tmp/a b")))
+    assert(SessionBus.socketPath(Some("unix:abstract=/tmp/dbus-x,guid=1"), None).isEmpty)
+    withTempDir { dir =>
+      Files.createFile(dir.resolve("bus"))
+      assert(SessionBus.socketPath(Some("unix:abstract=/tmp/dbus-x"), Some(dir.toString)).contains(dir.resolve("bus")))
+    }
+
+  test("one connection to a real bus: its name, a call with a reply, and a signal others receive"):
+    assume(SystemTools.onPath("dbus-daemon") && SystemTools.onPath("dbus-monitor"), "dbus-daemon and dbus-monitor are needed")
+    withTempDir { dir =>
+      val socket = dir.resolve("bus")
+      val config = Files.writeString(
+        dir.resolve("bus.conf"),
+        s"""<busconfig><type>session</type><listen>unix:path=$socket</listen><auth>EXTERNAL</auth>
+           |<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>""".stripMargin
+      )
+      val daemon = new ProcessBuilder("dbus-daemon", s"--config-file=$config", "--nofork", "--nopidfile").start()
+      try
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while !Files.exists(socket) && System.nanoTime() < deadline do Thread.sleep(20)
+        val address = s"unix:path=$socket"
+        val bus = SessionBus.connect(Some(address), None).getOrElse(fail("no connection"))
+        try
+          assert(bus.uniqueName.startsWith(":"))
+          val owner = bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", Seq(bus.uniqueName))
+            .get(5, java.util.concurrent.TimeUnit.SECONDS)
+          assert(owner.body == Seq(bus.uniqueName))
+          val unknown = bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", Seq("no.such.Name"))
+          assert(scala.util.Try(unknown.get(5, java.util.concurrent.TimeUnit.SECONDS)).isFailure)
+          val monitor = new ProcessBuilder("dbus-monitor", "--address", address, "type='signal',interface='com.canonical.Unity.LauncherEntry'")
+            .redirectErrorStream(true).start()
+          try
+            Thread.sleep(500)
+            bus.signal(LauncherEntryIntegration.ObjectPath, LauncherEntryIntegration.Interface, "Update", "sa{sv}",
+              "application://jcommander.desktop", LauncherEntryIntegration.properties(TaskbarState.Normal, 1, 4))
+            val seen = new StringBuilder
+            val reader = new java.io.BufferedReader(new java.io.InputStreamReader(monitor.getInputStream, UTF_8))
+            val until = System.nanoTime() + 5_000_000_000L
+            while !seen.toString.contains("double 0.25") && System.nanoTime() < until do
+              if reader.ready() then seen.append(reader.readLine()).append('\n') else Thread.sleep(20)
+            assert(seen.toString.contains("application://jcommander.desktop"), seen.toString)
+            assert(seen.toString.contains("double 0.25"), seen.toString)
+          finally monitor.destroy()
+        finally bus.close()
+        assert(!bus.isOpen)
+      finally daemon.destroy()
+    }
 
   test("icon themes are searched along Inherits and fall back to hicolor"):
     withTempDir { dir =>

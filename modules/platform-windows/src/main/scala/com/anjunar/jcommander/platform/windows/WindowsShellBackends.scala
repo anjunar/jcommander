@@ -67,6 +67,8 @@ class Win32ShellService(library: WindowsLibrary) extends ShellService:
 
   override def openWith(path: Path): Boolean = quietly(library.openWith(path))
 
+  override def hasContextMenu: Boolean = true
+
   override def showContextMenu(paths: Seq[Path], screenX: Double, screenY: Double): Boolean =
     paths.nonEmpty && quietly(library.showContextMenu(paths, math.round(screenX).toInt, math.round(screenY).toInt))
 
