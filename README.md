@@ -199,3 +199,7 @@ $env:JCOMMANDER_VERIFY_NATIVE_DRAG = '1'
 sbt --server 'app/testOnly *CommanderStartupSpec'
 Remove-Item Env:JCOMMANDER_VERIFY_NATIVE_DRAG
 ```
+
+## License
+
+JCommander is available under the [MIT License](LICENSE). Third-party libraries included in the native installers (such as OpenJDK, OpenJFX, Apache Commons Compress, JSch, junrar, XZ for Java, commonmark, jsoup and SnakeYAML Engine) carry their own licenses.

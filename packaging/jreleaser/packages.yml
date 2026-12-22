@@ -8,12 +8,12 @@ project:
   authors:
     - Patrick Bittner
   vendor: Anjunar
-  copyright: Copyright © Anjunar
-  license: Proprietary
+  copyright: Copyright (c) 2026 Patrick Bittner
+  license: MIT
   links:
     homepage: https://github.com/anjunar/jcommander
     bugTracker: https://github.com/anjunar/jcommander/issues
-    license: https://github.com/anjunar/jcommander/blob/master/packaging/windows/license.rtf
+    license: https://github.com/anjunar/jcommander/blob/master/LICENSE
   stereotype: DESKTOP
   languages:
     java:

@@ -10,8 +10,11 @@ project:
     tabs, archives, SFTP/WebDAV/S3/SMB, viewer, editor, file search and an embedded terminal.
   authors:
     - Patrick Bittner
+  license: MIT
+  copyright: Copyright (c) 2026 Patrick Bittner
   links:
     homepage: https://github.com/anjunar/jcommander
+    license: https://github.com/anjunar/jcommander/blob/master/LICENSE
   inceptionYear: "2026"
   stereotype: DESKTOP
   languages:

@@ -334,7 +334,7 @@ object Installers {
          |Version: $version
          |Release: 1
          |Summary: $Description
-         |License: Proprietary
+         |License: MIT
          |BuildArch: $machine
          |AutoReqProv: no
          |Requires: gtk3, mesa-libGL, libXtst, libXxf86vm, freetype, fontconfig
