@@ -1,40 +1,27 @@
 # JCommander
 
-A two-panel file manager for Windows, Linux and macOS, written in Scala 3 and JavaFX. It is modelled on RCommander. The design and its decisions are described in [ARCHITECTURE.md](ARCHITECTURE.md), the state of the work in [HANDOVER.md](HANDOVER.md) (both in German).
+A native, keyboard-driven two-panel file manager (orthodox / Commander style) for Windows, Linux and macOS, written in Scala 3 and JavaFX. It ships as a standalone GraalVM native executable — no Java runtime required — and is modelled on [RCommander](https://github.com/anjunar/rust-commander). The design and its decisions are described in [ARCHITECTURE.md](ARCHITECTURE.md), the state of the work in [HANDOVER.md](HANDOVER.md) (both in German).
+
+**[Download latest release](https://github.com/anjunar/jcommander/releases/latest)** ·
+**[Installation](#installation)** ·
+**[Features](#features)** ·
+**[Built with Scala EE](https://github.com/anjunar/scala-ee)**
 
 ![JCommander](jcommander.png)
 
 JCommander is developed on Windows x64 and tested on Windows x64 and Linux. The Linux packages and the macOS installers (Apple Silicon and Intel) are built by GitHub Actions and pass the smoke test. On Linux, the native image has no AWT, so JCommander uses its own icons instead of the icons of the desktop theme. The user interface on macOS has had little testing by hand yet.
 
-## Features
-
-**Panels and views.** Each panel has its own tabs, paths, sort orders, cursor and marks. Besides the table there are a brief view, thumbnails, a folder tree, an info view and a quick view. Window size, panel layout and tabs are stored in `config.json`. Open folders show changes in the file system automatically.
-
-**File operations.** They run one after another in a job queue. Running jobs can be paused and cancelled in the main window. On conflicts, folders can be merged, and a decision can be applied to further entries of the same kind in the same job. Renaming, moving and moving to the trash can be undone, the last of these only if the system's trash supports restoring.
-
-**Drag and drop.** Files can be dragged between panels or onto a folder. Marked entries are dragged together if the drag starts on a marked entry. Dropping starts the same copy and move jobs as the keyboard. On Windows, Ctrl forces a copy and Shift forces a move between JCommander panels or folders. Files from other applications are copied when dropped into JCommander.
-
-**Viewer (F3) and quick view (Ctrl+Q).** They show text and hex even for very large files, as well as images, CSV/TSV as a table, JSON, YAML, TOML and XML as a tree, Markdown and HTML as a preview, code with syntax highlighting, and Word documents read-only.
-
-**Editor (F4).** Word documents (.docx, .dotx) and Markdown files open in an editor of their own, all other files in the text editor. If a Word document cannot be preserved completely, JCommander asks before saving. The name used for comments and changes is defined in the settings. The editor comes from the sister project `scala-ee-ui-ember`.
-
-**Archives.** They can be entered like folders, even when nested. ZIP, 7z, TAR and TAR.GZ can be read and written, but encrypted ZIP and 7z archives cannot be changed. TAR.BZ2, TAR.XZ, ISO and RAR 4 are read-only. RAR 5 is not supported. Alt+F5 packs into a new archive, Alt+F9 unpacks.
-
-**Servers.** F11 connects to SFTP, WebDAV, S3 and SMB. Connections are saved as profiles. Passwords are not kept in `config.json` but in the system's secret store, if there is one. Unknown host keys, and TLS certificates the system does not trust, have to be confirmed.
-
-**File search (Alt+F7).** It searches by name (glob or regex), content, size and date, including inside archives and on servers. Results appear as they are found and can be opened as a tab.
-
-**Terminal (F9).** An embedded terminal opens in the current folder. The system's own terminal can be started from the menu.
-
-**More tools.** Compare and synchronize folders, compare two files, rename multiple files, calculate and verify checksums, add your own programs.
-
-**Languages.** The user interface is available in 16 languages: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese (Brazil), Swedish, Turkish, Czech, Russian, Ukrainian, Japanese, Korean and Chinese (simplified). By default it follows the display language of the system, or English if that language is not available. A fixed language can be chosen in the settings (F1).
-
-The user interface is built with `scala-ee-ui-javafx`. Scala EE CDI creates and connects the services, and Scala EE Reflection generates their metadata at build time.
-
 ## Installation
 
-The [releases](https://github.com/anjunar/jcommander/releases) have installers for all systems. On Windows, [Scoop](https://scoop.sh) installs JCommander too:
+Prebuilt native installers (no Java runtime required) are published on the [latest release](https://github.com/anjunar/jcommander/releases/latest) page.
+
+| Platform | Package manager | Direct download |
+| --- | --- | --- |
+| **Windows (x64)** | [Scoop](https://scoop.sh) (see below) | [MSI installer](https://github.com/anjunar/jcommander/releases/latest) |
+| **macOS (Apple Silicon & Intel)** | [Homebrew](https://brew.sh) (see below) | [DMG (arm64 / x64)](https://github.com/anjunar/jcommander/releases/latest) |
+| **Linux (x64)** | — | [DEB / RPM / portable tar.gz](https://github.com/anjunar/jcommander/releases/latest) |
+
+On Windows, [Scoop](https://scoop.sh) installs JCommander:
 
 ```powershell
 scoop bucket add anjunar https://github.com/anjunar/scoop-bucket
@@ -48,7 +35,35 @@ brew install --cask anjunar/tap/jcommander
 xattr -dr com.apple.quarantine /Applications/JCommander.app
 ```
 
-## Getting started
+On Linux, unpack the `.tar.gz` anywhere and run `JCommander` (with optional `./install-desktop-entry.sh` for menu entry and icons), or install the `.deb` / `.rpm` package.
+
+## Features
+
+**Panels and views.** Each panel has its own tabs, paths, sort orders, cursor and marks. Besides the table there are a brief view, thumbnails, a folder tree, an info view and a quick view. Window size, panel layout and tabs are stored in `config.json`. Open folders show changes in the file system automatically.
+
+**File operations.** They run one after another in a job queue. Running jobs can be paused and cancelled in the main window. On conflicts, folders can be merged, and a decision can be applied to further entries of the same kind in the same job. Renaming, moving and moving to the trash can be undone, the last of these only if the system's trash supports restoring.
+
+**Drag and drop.** Files can be dragged between panels or onto a folder. Marked entries are dragged together if the drag starts on a marked entry. Dropping starts the same copy and move jobs as the keyboard. On Windows, Ctrl forces a copy and Shift forces a move between JCommander panels or folders. Files from other applications are copied when dropped into JCommander.
+
+**Viewer (F3) and quick view (Ctrl+Q).** They show text and hex even for very large files, as well as images, CSV/TSV as a table, JSON, YAML, TOML and XML as a tree, Markdown and HTML as a preview, code with syntax highlighting, and Word documents read-only.
+
+**Editor (F4).** Word documents (.docx, .dotx) and Markdown files open in an editor of their own, all other files in the text editor. If a Word document cannot be preserved completely, JCommander asks before saving. The name used for comments and changes is defined in the settings. The editor comes from the sister project [`scala-ee-ui-ember`](https://github.com/anjunar/scala-ee-ui-ember) ([live demo](https://anjunar.github.io/scala-ee-ui-ember/)).
+
+**Archives.** They can be entered like folders, even when nested. ZIP, 7z, TAR and TAR.GZ can be read and written, but encrypted ZIP and 7z archives cannot be changed. TAR.BZ2, TAR.XZ, ISO and RAR 4 are read-only. RAR 5 is not supported. Alt+F5 packs into a new archive, Alt+F9 unpacks.
+
+**Servers.** F11 connects to SFTP, WebDAV, S3 and SMB. Connections are saved as profiles. Passwords are not kept in `config.json` but in the system's secret store, if there is one. Unknown host keys, and TLS certificates the system does not trust, have to be confirmed.
+
+**File search (Alt+F7).** It searches by name (glob or regex), content, size and date, including inside archives and on servers. Results appear as they are found and can be opened as a tab.
+
+**Terminal (F9).** An embedded terminal opens in the current folder. The system's own terminal can be started from the menu.
+
+**More tools.** Compare and synchronize folders, compare two files, rename multiple files, calculate and verify checksums, add your own programs.
+
+**Languages.** The user interface is available in 16 languages: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese (Brazil), Swedish, Turkish, Czech, Russian, Ukrainian, Japanese, Korean and Chinese (simplified). By default it follows the display language of the system, or English if that language is not available. A fixed language can be chosen in the settings (F1).
+
+The user interface is built on the [Scala EE](https://github.com/anjunar/scala-ee) family ([documentation](https://docs.anjunar.com/en)): [`scala-ee-ui`](https://github.com/anjunar/scala-ee-ui) (`scala-ee-ui-javafx`), [Scala EE CDI](https://github.com/anjunar/scala-ee-cdi) to create and connect the services, and [Scala EE Reflection](https://github.com/anjunar/scala-ee-reflection) to generate their metadata at build time (zero `java.lang.reflect`, zero manual GraalVM reachability config).
+
+## Building from source
 
 You need JDK 25, sbt 2 and a desktop with a display. All libraries come from Maven Central, including `scala-ee-ui` 1.1.1 and Ember 3.5.0. The native image and the installers require GraalVM 25 as the JDK. Always call sbt with `--server`, not through `sbtn`.
 
