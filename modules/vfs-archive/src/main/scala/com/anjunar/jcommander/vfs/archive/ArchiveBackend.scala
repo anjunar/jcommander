@@ -42,6 +42,28 @@ trait ArchiveBackend:
   /** Opens the archive at `file`; the handle stays open for the session's lifetime. */
   def open(file: Path)(using Cancel): ArchiveHandle
 
+  /** Like the other `open`, for formats that can be decrypted: `passwords` are for the archive and, as
+    * long as the handle is open, for its entries.
+    */
+  def open(file: Path, passwords: ArchivePasswords)(using Cancel): ArchiveHandle = open(file)
+
+/** The passwords of one archive: those that opened it before, and those the user enters. */
+trait ArchivePasswords:
+  /** Runs `attempt` with passwords until one is right (`Some`).
+    *
+    * @param entry the entry that needs it, or nothing if it is the archive itself
+    * @throws VfsException if the user cancels or keeps entering wrong ones, or if nobody can be asked
+    */
+  def unlock[A](entry: Option[String])(attempt: String => Option[A])(using Cancel): A
+
+object ArchivePasswords:
+  /** Knows none and asks nobody. */
+  val None: ArchivePasswords = new ArchivePasswords:
+    override def unlock[A](entry: Option[String])(attempt: String => Option[A])(using Cancel): A = throw missing(entry)
+
+  def missing(entry: Option[String]): VfsException =
+    VfsException(VfsError.Unsupported(entry.fold("password of the archive")(name => s"password of $name")))
+
 /** An opened archive. `items` is read once per session to build the index; `open` and
   * `openRandom` may be called concurrently from several threads.
   */
@@ -57,6 +79,9 @@ trait ArchiveHandle extends AutoCloseable:
 
   /** Whether some entries of this format can be read with `openRandom`. */
   def randomAccess: Boolean = false
+
+  /** Whether `open` can read encrypted entries, given a password. */
+  def decrypts: Boolean = false
 
   /** Whether [[rewrite]] is implemented for this archive. */
   def canWrite: Boolean = false

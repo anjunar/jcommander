@@ -64,7 +64,7 @@ final class UiTextsSpec extends AnyFunSuite:
       "tool.noProgram", "tool.unclosedQuote", "tool.notLocal", "tool.notLocalFile", "tool.noFile", "tool.started",
       "tool.failed", "tool.none", "tool.noName", "tool.noProgramFor", "tool.sameKey",
       "undo.nothing", "undo.trashUnsupported", "undo.started",
-      "secret.password", "secret.passphrase", "secret.accessKey", "hostKey.unknown", "hostKey.changed",
+      "secret.password", "secret.passphrase", "secret.accessKey", "secret.archive", "hostKey.unknown", "hostKey.changed",
       "certificate.unknown", "certificate.changed"
     ).map(key => Texts.of(Message.of(key)))
     val missing = (enums ++ errors ++ features).filterNot(translated(_)).map(_.key.source)

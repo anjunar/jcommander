@@ -191,7 +191,9 @@ final class ArchiveReadSpec extends AnyFunSuite:
       assert(intercept[VfsException](f.provider.open(f.root(damaged))).error.isInstanceOf[VfsError.IoFailure])
       assert(f.access.closedLocals.contains(damaged))
       val locked = rar5Locked(dir.resolve("locked.rar"))
-      assert(intercept[VfsException](f.provider.open(f.root(locked))).error == VfsError.Unsupported("encrypted RAR archive"))
+      assert(intercept[VfsException](f.provider.open(f.root(locked))).error == VfsError.Cancelled)
+      val unattended = Cancel.unattended(Cancel.Uncancelled)
+      assert(intercept[VfsException](f.provider.open(f.root(locked))(using unattended)).error == VfsError.Unsupported("password of the archive"))
     }
 
   for joliet <- Seq(true, false) do

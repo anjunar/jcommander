@@ -6,6 +6,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.*
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
@@ -27,14 +28,15 @@ import com.anjunar.scalaee.cdi.inject.Instance
 class ArchiveVfsProvider(
     containers: ContainerAccess,
     directories: AppDirectories,
-    backendInstances: Instance[ArchiveBackend]
+    backendInstances: Instance[ArchiveBackend],
+    interaction: Interaction
 ) extends VfsProvider:
 
   private var fixedBackends: Seq[ArchiveBackend] | Null = null
 
   /** Without CDI (tests, tools): an explicit backend list, e.g. [[ArchiveBackends.defaults]]. */
-  def this(containers: ContainerAccess, directories: AppDirectories, backends: Seq[ArchiveBackend]) =
-    this(containers, directories, null.asInstanceOf[Instance[ArchiveBackend]])
+  def this(containers: ContainerAccess, directories: AppDirectories, backends: Seq[ArchiveBackend], interaction: Interaction) =
+    this(containers, directories, null.asInstanceOf[Instance[ArchiveBackend]], interaction)
     fixedBackends = backends
 
   override val scheme: String = ArchiveVfsProvider.Scheme
@@ -56,6 +58,14 @@ class ArchiveVfsProvider(
   private[archive] def chooseBackend(name: String, head: Array[Byte]): Option[ArchiveBackend] =
     backends.find(_.accepts(name, head)).orElse(backends.find(_.matchesSignature(head)))
 
+  /** The passwords of the archives opened so far. They are kept until the application ends, since a
+    * session is closed whenever nobody uses it for a while, and never stored.
+    */
+  private val passwords = new ConcurrentHashMap[Location, ArchivePasswords]
+
+  private def passwordsOf(container: Location): ArchivePasswords =
+    passwords.computeIfAbsent(container, _ => new PromptedPasswords(container.name, interaction))
+
   override def open(root: RootRef)(using Cancel): VfsSession =
     summon[Cancel].check()
     root match
@@ -68,7 +78,7 @@ class ArchiveVfsProvider(
           val backend = chooseBackend(name, head).getOrElse(
             throw VfsException(VfsError.Unsupported(s"archive format of $name"))
           )
-          val generation = openGeneration(backend, local.path, name)
+          val generation = openGeneration(backend, local.path, name, passwordsOf(container))
           val root       = buildIndex(generation, name)
           new ArchiveSession(container, local, backend, generation, root)
         catch
@@ -94,8 +104,8 @@ class ArchiveVfsProvider(
         try handle.close()
         catch case NonFatal(_) => ()
 
-  private def openGeneration(backend: ArchiveBackend, file: Path, name: String)(using Cancel): Generation =
-    new Generation(ArchiveIo.mapErrors(name)(backend.open(file)))
+  private def openGeneration(backend: ArchiveBackend, file: Path, name: String, passwords: ArchivePasswords)(using Cancel): Generation =
+    new Generation(ArchiveIo.mapErrors(name)(backend.open(file, passwords)))
 
   private def buildIndex(gen: Generation, name: String)(using Cancel): DirNode =
     try ArchiveIo.mapErrors(name)(ArchiveIndex.build(gen.handle.items).root)
@@ -219,7 +229,7 @@ class ArchiveVfsProvider(
         case NodeContent.Original(item) =>
           val g = gen.get
           try
-            if item.encrypted then throw VfsException(VfsError.Unsupported(s"encrypted entry ${target(path)}"))
+            if item.encrypted && !g.handle.decrypts then throw VfsException(VfsError.Unsupported(s"encrypted entry ${target(path)}"))
             val in = mapped(g.handle.open(item))
             new ArchiveIo.StreamReadChannel(in, target(path), () => g.release())
           catch
@@ -490,7 +500,7 @@ class ArchiveVfsProvider(
               throw e
           // The container now holds everything: index the new file and drop the buffers.
           val previous = generation
-          val fresh    = openGeneration(backend, local.path, displayName)(using Cancel.Uncancelled)
+          val fresh    = openGeneration(backend, local.path, displayName, passwordsOf(container))(using Cancel.Uncancelled)
           root = buildIndex(fresh, displayName)(using Cancel.Uncancelled)
           generation = fresh
           previous.release()

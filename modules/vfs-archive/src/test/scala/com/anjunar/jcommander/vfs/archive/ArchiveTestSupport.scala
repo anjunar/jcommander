@@ -19,6 +19,7 @@ import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 
 import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.spi.*
+import com.anjunar.jcommander.spi.testkit.ScriptedInteraction
 
 /** Fake ports and archive generators for the archive provider tests. */
 object ArchiveTestSupport:
@@ -58,9 +59,9 @@ object ArchiveTestSupport:
   final case class Fixture(dir: Path, access: TestContainerAccess, provider: ArchiveVfsProvider):
     def root(file: Path): RootRef = RootRef.Archive(Location.fromLocalPath(file))
 
-  def fixture(dir: Path): Fixture =
+  def fixture(dir: Path, interaction: Interaction = new ScriptedInteraction): Fixture =
     val access   = new TestContainerAccess(dir.resolve("copies"))
-    val provider = new ArchiveVfsProvider(access, new TestDirectories(dir.resolve("app")), ArchiveBackends.defaults)
+    val provider = new ArchiveVfsProvider(access, new TestDirectories(dir.resolve("app")), ArchiveBackends.defaults, interaction)
     access.provider = provider
     Fixture(dir, access, provider)
 

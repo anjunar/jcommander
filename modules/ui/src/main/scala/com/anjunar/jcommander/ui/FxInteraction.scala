@@ -841,12 +841,15 @@ class FxInteraction(store: StateStore, anchors: PanelAnchors) extends Interactio
       case SecretKind.Password      => Message.of("secret.password", "user" -> request.user, "host" -> request.host)
       case SecretKind.KeyPassphrase => Message.of("secret.passphrase", "host" -> request.host)
       case SecretKind.AccessSecret  => Message.of("secret.accessKey", "user" -> request.user, "host" -> request.host)
+      case SecretKind.Archive       => Message.of("secret.archive", "name" -> request.host)
+    val storable = request.kind != SecretKind.Archive
     val field = new PasswordField
     val remember = new CheckBox(i18n"Remember in the password vault of the system".resolveNow)
-    val content = column(8, wrapping(Texts.of(prompt).resolveNow, "dialog-text"), field, remember)
+    val content = column(8, wrapping(Texts.of(prompt).resolveNow, "dialog-text"), field)
+    if storable then content.getChildren.add(remember)
     if request.failedBefore then
       content.getChildren.add(1, wrapping(i18n"That did not work – please try again.".resolveNow, "error-text"))
-    val ok = button(i18n"Connect", ButtonBar.ButtonData.OK_DONE)
+    val ok = button(if storable then i18n"Connect" else i18n"Open", ButtonBar.ButtonData.OK_DONE)
     val dialog = new Dialog[SecretAnswer]
     dialog.getDialogPane.setContent(content)
     dialog.getDialogPane.setPrefWidth(440)

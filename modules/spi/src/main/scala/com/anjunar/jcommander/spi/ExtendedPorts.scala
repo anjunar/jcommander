@@ -89,8 +89,10 @@ enum HostKeyDecision:
   case Reject, AcceptOnce, AcceptAndRemember
 
 enum SecretKind:
-  /** `AccessSecret`: the secret access key of an S3 access key (the user is the access key id). */
-  case Password, KeyPassphrase, AccessSecret
+  /** `AccessSecret`: the secret access key of an S3 access key (the user is the access key id).
+    * `Archive`: the password of an archive file (`host` is its name), which is never stored.
+    */
+  case Password, KeyPassphrase, AccessSecret, Archive
 
 final case class SecretRequest(profile: String, user: String, host: String, kind: SecretKind, failedBefore: Boolean)
 

@@ -182,7 +182,7 @@ lazy val vfsLocal = project
 
 lazy val vfsArchive = project
   .in(file("modules/vfs-archive"))
-  .dependsOn(spi, rar, spiTestkit % Test)
+  .dependsOn(spi, rar % "compile->compile;test->test", spiTestkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
   .settings(cdiLibrarySettings)
   .settings(

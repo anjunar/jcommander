@@ -56,9 +56,15 @@ class ViewerEnvironment(
 
 /** Shows one content in its best mode and offers the other modes that accept it (§10). Used by the
   * viewer window and, without its own frame, by the quick view.
+  *
+  * @param attended whether opening may ask the user, for instance for the password of an archive
   */
-final class ViewerPane(environment: ViewerEnvironment, val location: Location, focusContent: Boolean = false)
-    extends AbstractCustomComponent:
+final class ViewerPane(
+    environment: ViewerEnvironment,
+    val location: Location,
+    focusContent: Boolean = false,
+    attended: Boolean = true
+) extends AbstractCustomComponent:
   private final case class Opened(source: ContentSource, probe: ContentProbe)
 
   private val modesOf   = Property(Seq.empty[ViewerMode])
@@ -107,7 +113,7 @@ final class ViewerPane(environment: ViewerEnvironment, val location: Location, f
     val all     = environment.modes
     busyOf.set(true)
     task = Some(environment.tasks.run { cancel =>
-      given Cancel = cancel
+      given Cancel = if attended then cancel else Cancel.unattended(cancel)
       val source = environment.content.open(location)
       try
         val probe  = ContentProbe(location.name, source.size, source.head(8192))

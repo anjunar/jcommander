@@ -77,6 +77,40 @@ final class RarArchive private (
     */
   def canRewrite: Boolean = layout.isDefined
 
+  /** The same archive with another password for its entries. It shares the open file, if there is one. */
+  def withPassword(password: String): RarArchive =
+    new RarArchive(entries, isSolid, volumes, new Keys(Some(password)), layout, held)
+
+  /** Whether the entries that have no check of their own were read with the password of this archive. */
+  private val proven = new AtomicReference[Option[Boolean]](None)
+
+  /** Whether `entry` can be read with the password of this archive.
+    *
+    * RAR 5 stores a value to check it with. In older archives this unpacks the smallest encrypted entry,
+    * once, which can take a while.
+    */
+  def accepts(entry: RarEntry, checkCancelled: () => Unit = () => ()): Boolean =
+    def fits(attempt: => Unit): Boolean =
+      try
+        attempt
+        true
+      catch
+        case e: RarException =>
+          e.problem != RarProblem.PasswordRequired && e.problem != RarProblem.WrongPassword
+    entry.encryption match
+      case None => true
+      case Some(Encryption.Rar50(countLog, salt, _, check, _)) if check.exists(_.take(8).exists(_ != 0)) =>
+        fits(keys.rar50(countLog, salt, check))
+      case _ =>
+        proven.get.getOrElse {
+          val sample = entries.filter(e => e.isEncrypted && !e.isDirectory && e.link.isEmpty && e.isComplete && e.packedSize > 0)
+          val result = sample.minByOption(_.size.getOrElse(Long.MaxValue)).forall { smallest =>
+            fits(extract(smallest, OutputStream.nullOutputStream(), checkCancelled))
+          }
+          proven.set(Some(result))
+          result
+        }
+
   /** Closes the file, if it was kept open. Running extractions fail. */
   override def close(): Unit = held.foreach(_.close())
 
