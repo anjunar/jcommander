@@ -1,0 +1,26 @@
+name: Trash probe
+on:
+  push:
+    branches: [claude/trash-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: graalvm
+      - uses: sbt/setup-sbt@v1
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/AppData/Local/Coursier/Cache
+            ~/.sbt/boot
+          key: windows-${{ hashFiles('build.sbt', 'project/*.sbt', 'project/build.properties') }}
+          restore-keys: windows-
+      - shell: pwsh
+        run: sbt --server "platformWindows/buildWindowsNative; vfsLocal/test; app/testOnly *FileOperationsSpec *JobMetricsSpec; platformWindows/test"
