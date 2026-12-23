@@ -2,20 +2,15 @@ package com.anjunar.jcommander.vfs.archive
 
 import java.io.InputStream
 import java.nio.file.Path
-import scala.jdk.CollectionConverters.*
-
-import com.github.junrar.Archive
-import com.github.junrar.exception.{RarException, UnsupportedRarEncryptedException, UnsupportedRarV5Exception}
-import com.github.junrar.rarfile.FileHeader
 
 import com.anjunar.jcommander.domain.{Cancel, EntryKind, VfsError, VfsException}
+import com.anjunar.jcommander.rar.{RarArchive, RarEntry, RarException, RarLink, RarProblem}
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 
-/** RAR 1.5–4 read access via junrar. RAR 5 is not supported by junrar and reports
-  * `VfsError.Unsupported("RAR5")`; such files are not detected as containers.
+/** Read access to RAR 1.3 to 7 via the `rar` module, including solid and multi-volume archives. The
+  * other volumes are looked up next to the opened file.
   *
-  * junrar extracts into an `OutputStream` only, so reads run the extraction on a virtual thread
-  * behind a pipe. Solid archives extract the preceding entries first.
+  * The reader writes into an `OutputStream`, so reads run it on a virtual thread behind a pipe.
   */
 @ApplicationScoped
 class RarArchiveBackend extends ArchiveBackend:
@@ -25,65 +20,53 @@ class RarArchiveBackend extends ArchiveBackend:
 
   override def accepts(name: String, head: Array[Byte]): Boolean =
     ArchiveSignatures.extensionOf(name, extensions) match
-      case Some(_) => head.isEmpty || (ArchiveSignatures.isRar(head) && !ArchiveSignatures.isRar5(head))
-      case None    => ArchiveSignatures.isRar(head) && !ArchiveSignatures.isRar5(head)
+      case Some(_) => head.isEmpty || RarArchive.isRar(head)
+      case None    => ArchiveSignatures.isRar(head)
 
-  // Includes RAR 5, so that opening one by URI reports "unsupported" instead of "unknown format".
   override def matchesSignature(head: Array[Byte]): Boolean = ArchiveSignatures.isRar(head)
 
   override def open(file: Path)(using Cancel): ArchiveHandle =
     summon[Cancel].check()
-    if ArchiveSignatures.isRar5(ArchiveIo.readHead(file, 8)) then throw VfsException(VfsError.Unsupported("RAR5"))
-    val archive = RarArchiveBackend.openArchive(file)
-    try
-      if archive.isEncrypted then throw VfsException(VfsError.Unsupported("encrypted RAR archive"))
-      val headers = archive.getFileHeaders.asScala.toVector
-      new RarHandle(file, headers, archive.getMainHeader != null && archive.getMainHeader.isSolid)
-    finally archive.close()
+    new RarHandle(RarArchiveBackend.translate(RarArchive.open(file)))
 
-  private final class RarHandle(file: Path, headers: Vector[FileHeader], solid: Boolean) extends ArchiveHandle:
+  private final class RarHandle(archive: RarArchive) extends ArchiveHandle:
 
     override def items(using Cancel): Iterator[ArchiveItem] =
-      headers.iterator.zipWithIndex.map { (h, idx) =>
+      archive.entries.iterator.zipWithIndex.map { (entry, id) =>
         summon[Cancel].check()
-        val attrs = h.getFileAttr
+        val (kind, hardLink) = entry.link match
+          case Some(RarLink.Symbolic(_)) => (EntryKind.Symlink, false)
+          case Some(_)                   => (EntryKind.File, true)
+          case None                      => (if entry.isDirectory then EntryKind.Directory else EntryKind.File, false)
         ArchiveItem(
-          id = idx,
-          name = h.getFileName,
-          kind = if h.isDirectory then EntryKind.Directory else EntryKind.File,
-          size = if h.isDirectory then None else Some(h.getFullUnpackSize),
-          modified = Option(h.getLastModifiedTime).map(_.toInstant),
-          hidden = (attrs & 0x02) != 0,
-          readOnly = (attrs & 0x01) != 0,
-          encrypted = h.isEncrypted
+          id = id,
+          name = entry.name,
+          kind = kind,
+          size = if kind == EntryKind.File then entry.size else None,
+          modified = entry.modified,
+          linkTarget = entry.link.map(_.target),
+          hardLink = hardLink,
+          hidden = (entry.dosAttributes & 0x02) != 0,
+          readOnly = (entry.dosAttributes & 0x01) != 0,
+          unixMode = entry.unixMode.map(_ & 0xfff),
+          encrypted = entry.isEncrypted
         )
       }
 
-    override def open(item: ArchiveItem)(using Cancel): InputStream =
-      if item.id < 0 || item.id >= headers.length then throw VfsException(VfsError.NotFound(item.name))
+    override def open(item: ArchiveItem)(using cancel: Cancel): InputStream =
+      val entry = archive.entries.lift(item.id).getOrElse(throw VfsException(VfsError.NotFound(item.name)))
       ArchiveIo.pipe("rar") { out =>
-        val archive = RarArchiveBackend.openArchive(file)
-        try
-          val own = archive.getFileHeaders
-          if solid then
-            var i = 0
-            while i < item.id do
-              val h = own.get(i)
-              if !h.isDirectory then RarArchiveBackend.translate(archive.extractFile(h, ArchiveIo.Discard))
-              i += 1
-          RarArchiveBackend.translate(archive.extractFile(own.get(item.id), out))
-        finally archive.close()
+        RarArchiveBackend.translate(archive.extract(entry, out, () => cancel.check()))
       }
 
     override def close(): Unit = ()
 
 object RarArchiveBackend:
-  private[archive] def openArchive(file: Path): Archive =
-    translate(new Archive(file.toFile))
-
-  private[archive] def translate[A](body: => A): A =
+  private def translate[A](body: => A): A =
     try body
     catch
-      case _: UnsupportedRarV5Exception       => throw VfsException(VfsError.Unsupported("RAR5"))
-      case _: UnsupportedRarEncryptedException => throw VfsException(VfsError.Unsupported("encrypted RAR archive"))
-      case e: RarException                    => throw VfsException(VfsError.IoFailure(ArchiveIo.detail("rar", e)), e)
+      case e: RarException =>
+        throw e.problem match
+          case RarProblem.PasswordRequired => VfsException(VfsError.Unsupported("encrypted RAR archive"), e)
+          case RarProblem.Unsupported      => VfsException(VfsError.Unsupported(ArchiveIo.detail("rar", e)), e)
+          case _                           => VfsException(VfsError.IoFailure(ArchiveIo.detail("rar", e)), e)

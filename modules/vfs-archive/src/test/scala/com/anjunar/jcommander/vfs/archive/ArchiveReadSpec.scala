@@ -162,15 +162,36 @@ final class ArchiveReadSpec extends AnyFunSuite:
       }
     }
 
-  test("RAR 5 is not detected and reports Unsupported when opened"):
+  test("RAR 5: list, stat, links and read stored entries"):
     withTempDir { dir =>
-      val f     = fixture(dir)
-      val bytes = Array[Byte](0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00) ++ Array.fill[Byte](64)(0)
-      val file  = Files.write(dir.resolve("new.rar"), bytes)
-      assert(!f.provider.detectsContainer("new.rar", bytes))
-      val err = intercept[VfsException](f.provider.open(f.root(file)))
-      assert(err.error == VfsError.Unsupported("RAR5"))
-      assert(f.access.closedLocals.contains(file))
+      val f    = fixture(dir)
+      val file = rar5(
+        dir.resolve("sample.rar"),
+        Seq(DirSpec("docs"), FileSpec("docs/a.txt", "alpha"), FileSpec("readme.txt", "hello archive")),
+        symlink = Some("link.txt" -> "readme.txt"),
+        hardlink = Some("docs/hard.txt" -> "readme.txt")
+      )
+      assert(f.provider.detectsContainer("sample.rar", Files.readAllBytes(file).take(512)))
+      assert(f.provider.detectsContainer("comic.cbr", Files.readAllBytes(file).take(512)))
+      Using.resource(f.provider.open(f.root(file))) { s =>
+        assert(names(s, "/") == Vector("docs", "link.txt", "readme.txt"))
+        assert(readText(s, "docs/a.txt") == "alpha")
+        assert(readText(s, "readme.txt") == "hello archive")
+        assert(readText(s, "docs/hard.txt") == "hello archive")
+        val link = s.stat(VfsPath.of("link.txt"))
+        assert(link.kind == EntryKind.Symlink && link.linkTarget.contains("readme.txt"))
+        assert(!s.capabilities.contains(VfsCapability.Write))
+      }
+    }
+
+  test("RAR 5: damaged and encrypted archives report why they cannot be opened"):
+    withTempDir { dir =>
+      val f       = fixture(dir)
+      val damaged = Files.write(dir.resolve("damaged.rar"), Files.readAllBytes(rar5(dir.resolve("a.rar"), Nil)).take(8) ++ new Array[Byte](64))
+      assert(intercept[VfsException](f.provider.open(f.root(damaged))).error.isInstanceOf[VfsError.IoFailure])
+      assert(f.access.closedLocals.contains(damaged))
+      val locked = rar5Locked(dir.resolve("locked.rar"))
+      assert(intercept[VfsException](f.provider.open(f.root(locked))).error == VfsError.Unsupported("encrypted RAR archive"))
     }
 
   for joliet <- Seq(true, false) do

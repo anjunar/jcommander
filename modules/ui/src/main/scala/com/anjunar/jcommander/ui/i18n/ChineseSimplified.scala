@@ -627,7 +627,6 @@ object ChineseSimplified extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "无法打开加密的 RAR 压缩包",
     i18n"Encrypted 7z archives cannot be opened" -> "无法打开加密的 7z 压缩包",
     i18n"Encrypted 7z entries cannot be read" -> "无法读取加密的 7z 条目",
-    i18n"RAR5 archives cannot be opened" -> "无法打开 RAR5 压缩包",
     i18n"Links cannot be copied here" -> "此处无法复制链接",
     i18n"Special files such as devices and pipes cannot be copied" -> "无法复制设备、管道等特殊文件",
     i18n"Not possible through a link to a folder" -> "无法通过指向文件夹的链接执行",

@@ -118,6 +118,7 @@ flowchart TD
     spi["jcommander-spi"]
     domain["jcommander-domain"]
     vfs["vfs-local · vfs-archive · vfs-sftp · vfs-http · vfs-smb"]
+    rar["jcommander-rar"]
     plat["platform-portable · platform-windows · …"]
     native[["native/ (C++)"]]
 
@@ -132,6 +133,7 @@ flowchart TD
     state --> spi
     spi --> domain
     vfs --> spi
+    vfs --> rar
     plat --> spi
     plat -. FFM .-> native
 ```
@@ -147,6 +149,7 @@ flowchart TD
 | `jcommander-ui` | Shell-Fenster, Panel-Rahmen, Renderer der Ansichten, Dialoge, Befehlsleiste, Einstellungen, Themes | `presentation`, `scala-ee-ui-javafx-controls`, `scala-ee-property-javafx` |
 | `jcommander-viewer` | Betrachter- und Editor-Fenster mit ihren Modi, Schnellansicht | `ui`, Rich-Text-Modul |
 | `jcommander-vfs-local` / `-vfs-archive` / `-vfs-sftp` | Provider des virtuellen Dateisystems | `spi`, je eine Fremdbibliothek |
+| `jcommander-rar` | RAR-Leser (1.3 bis 7), Scala-Port von rars unter Apache 2.0; genutzt von `vfs-archive` | Scala-Stdlib |
 | `jcommander-vfs-http` | WebDAV und S3 über den HTTP-Client und StAX des JDK, Signatur V4, TLS-Vertrauen wie bei SSH-Schlüsseln | `spi`, keine Fremdbibliothek |
 | `jcommander-vfs-smb` | SMB 2 und 3 (Windows-Freigaben, Samba, NAS) | `spi`, smbj |
 | `jcommander-platform-portable` | JVM-Backends aller Plattform-Ports, NIO-Engine | `spi` |
@@ -1182,7 +1185,7 @@ Aus dem Bestand übernommen werden CSS, Icons, Texte und Dialog-Layouts – als 
 | --- | --- | --- |
 | 1 | **Modell des JSON-Mappers** | *Bestätigt (2026-12-08):* `scala-ee-json-mapper` bildet Property-Halter ab und mischt in bestehende Objekte; `JsonStateCodec` nutzt ihn, ohne dass sich die übrige Architektur oder das Dateiformat geändert hat. |
 | 2 | **SSH-Bibliothek** | *Entschieden (siehe oben):* JSch. Offen bleibt die Prüfung im Native Image. |
-| 3 | **Archiv-Backends** | *Entschieden (siehe oben):* reine JVM-Backends. `libarchive` bleibt als späteres Backend mit höherer Priorität möglich (RAR, 7z, ISO). |
+| 3 | **Archiv-Backends** | *Entschieden (siehe oben):* reine JVM-Backends. `libarchive` bleibt als späteres Backend mit höherer Priorität möglich (7z, ISO). RAR liest seit 2026-12-23 das eigene Modul `jcommander-rar`. |
 | 4 | **Rich-Text und Hervorhebung** | *Entschieden (siehe oben):* `CodeArea` aus `jfx.incubator.richtext` mit eigener Hervorhebung. Die Tauglichkeit im Native Image ist weiter ungeprüft. |
 | 5 | **Shell-Erweiterungen im eigenen Prozess** | Kontextmenü, Eigenschaften und Icon-Handler laden fremde DLLs und können den Prozess mitreißen. Start im eigenen Prozess; das Abfrage-Protokoll (§5.4) erlaubt später einen Hilfsprozess. |
 | 6 | **Mehrere Instanzen** | *Entschieden (siehe oben):* Sperrdatei; nur die erste Instanz schreibt die Sitzung. |

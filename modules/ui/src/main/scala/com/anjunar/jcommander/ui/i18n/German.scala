@@ -638,7 +638,6 @@ object German extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Verschlüsselte RAR-Archive können nicht geöffnet werden",
     i18n"Encrypted 7z archives cannot be opened" -> "Verschlüsselte 7z-Archive können nicht geöffnet werden",
     i18n"Encrypted 7z entries cannot be read" -> "Verschlüsselte 7z-Einträge können nicht gelesen werden",
-    i18n"RAR5 archives cannot be opened" -> "RAR5-Archive können nicht geöffnet werden",
     i18n"Links cannot be copied here" -> "Verknüpfungen können hier nicht kopiert werden",
     i18n"Special files such as devices and pipes cannot be copied" -> "Spezialdateien wie Geräte und Pipes können nicht kopiert werden",
     i18n"Not possible through a link to a folder" -> "Über eine Verknüpfung zu einem Ordner nicht möglich",

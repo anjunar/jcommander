@@ -627,7 +627,6 @@ object Swedish extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Krypterade RAR-arkiv kan inte öppnas",
     i18n"Encrypted 7z archives cannot be opened" -> "Krypterade 7z-arkiv kan inte öppnas",
     i18n"Encrypted 7z entries cannot be read" -> "Krypterade 7z-poster kan inte läsas",
-    i18n"RAR5 archives cannot be opened" -> "RAR5-arkiv kan inte öppnas",
     i18n"Links cannot be copied here" -> "Länkar kan inte kopieras här",
     i18n"Special files such as devices and pipes cannot be copied" -> "Specialfiler som enheter och pipes kan inte kopieras",
     i18n"Not possible through a link to a folder" -> "Inte möjligt via en länk till en mapp",

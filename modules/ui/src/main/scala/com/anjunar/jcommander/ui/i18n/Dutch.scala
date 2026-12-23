@@ -627,7 +627,6 @@ object Dutch extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Versleutelde RAR-archieven kunnen niet worden geopend",
     i18n"Encrypted 7z archives cannot be opened" -> "Versleutelde 7z-archieven kunnen niet worden geopend",
     i18n"Encrypted 7z entries cannot be read" -> "Versleutelde 7z-items kunnen niet worden gelezen",
-    i18n"RAR5 archives cannot be opened" -> "RAR5-archieven kunnen niet worden geopend",
     i18n"Links cannot be copied here" -> "Koppelingen kunnen hier niet worden gekopieerd",
     i18n"Special files such as devices and pipes cannot be copied" -> "Speciale bestanden zoals apparaten en pipes kunnen niet worden gekopieerd",
     i18n"Not possible through a link to a folder" -> "Niet mogelijk via een koppeling naar een map",

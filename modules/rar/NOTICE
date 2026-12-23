@@ -1,0 +1,18 @@
+jcommander-rar
+==============
+
+This module is a Scala port of the reading half of "rars"
+(https://github.com/bitplane/rars, commit d80044b), a clean-room RAR
+implementation in Rust. Copyright the rars authors.
+
+rars is licensed under the Apache License, Version 2.0; so is this module. The
+licence text is in the file LICENSE next to this notice. The rest of JCommander
+is under the MIT License.
+
+Changes made to rars: translated from Rust to Scala, reduced to listing and
+extracting archives (no writing, no repair, no salvage of damaged archives, no
+parallel decoding), and restructured around java.io streams. Each source file
+names the rars files it was derived from.
+
+The PPMd decoder goes back to Ppmd7.c by Igor Pavlov, which is in the public
+domain.

@@ -627,7 +627,6 @@ object Czech extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Šifrované archivy RAR nelze otevřít",
     i18n"Encrypted 7z archives cannot be opened" -> "Šifrované archivy 7z nelze otevřít",
     i18n"Encrypted 7z entries cannot be read" -> "Šifrované položky 7z nelze číst",
-    i18n"RAR5 archives cannot be opened" -> "Archivy RAR5 nelze otevřít",
     i18n"Links cannot be copied here" -> "Odkazy zde nelze kopírovat",
     i18n"Special files such as devices and pipes cannot be copied" -> "Speciální soubory, jako jsou zařízení a roury, nelze kopírovat",
     i18n"Not possible through a link to a folder" -> "Přes odkaz na složku to není možné",

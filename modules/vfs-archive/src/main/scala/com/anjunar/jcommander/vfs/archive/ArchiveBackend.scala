@@ -126,10 +126,8 @@ object ArchiveSignatures:
 
   def isSevenZip(head: Array[Byte]): Boolean = startsWith(head, sevenZip)
 
+  /** RAR 1.5 and later. */
   def isRar(head: Array[Byte]): Boolean = startsWith(head, rar)
-
-  /** RAR 5 signature `Rar!\x1A\x07\x01\x00`; RAR 1.5–4 use `Rar!\x1A\x07\x00`. */
-  def isRar5(head: Array[Byte]): Boolean = isRar(head) && head.length >= 7 && head(6) == 1
 
   def isGzip(head: Array[Byte]): Boolean = startsWith(head, gzip)
 

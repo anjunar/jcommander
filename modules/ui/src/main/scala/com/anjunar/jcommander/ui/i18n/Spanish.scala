@@ -627,7 +627,6 @@ object Spanish extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "No se pueden abrir archivos RAR cifrados",
     i18n"Encrypted 7z archives cannot be opened" -> "No se pueden abrir archivos 7z cifrados",
     i18n"Encrypted 7z entries cannot be read" -> "No se pueden leer entradas 7z cifradas",
-    i18n"RAR5 archives cannot be opened" -> "No se pueden abrir archivos RAR5",
     i18n"Links cannot be copied here" -> "Aquí no se pueden copiar enlaces",
     i18n"Special files such as devices and pipes cannot be copied" -> "No se pueden copiar archivos especiales como dispositivos y tuberías",
     i18n"Not possible through a link to a folder" -> "No es posible a través de un enlace a una carpeta",

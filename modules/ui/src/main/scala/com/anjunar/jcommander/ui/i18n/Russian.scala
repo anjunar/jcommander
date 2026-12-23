@@ -627,7 +627,6 @@ object Russian extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Зашифрованные RAR-архивы нельзя открыть",
     i18n"Encrypted 7z archives cannot be opened" -> "Зашифрованные 7z-архивы нельзя открыть",
     i18n"Encrypted 7z entries cannot be read" -> "Зашифрованные элементы 7z нельзя прочитать",
-    i18n"RAR5 archives cannot be opened" -> "Архивы RAR5 нельзя открыть",
     i18n"Links cannot be copied here" -> "Ссылки здесь нельзя копировать",
     i18n"Special files such as devices and pipes cannot be copied" -> "Специальные файлы, такие как устройства и каналы, нельзя копировать",
     i18n"Not possible through a link to a folder" -> "Невозможно через ссылку на папку",

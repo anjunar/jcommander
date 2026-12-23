@@ -225,6 +225,65 @@ object ArchiveTestSupport:
     out.write(crcBytes.array())
     out.write(header.array())
 
+  private val Rar5Signature = Array[Byte](0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00)
+
+  /** A RAR 5 archive with stored entries and links, written by hand. */
+  def rar5(
+      file: Path,
+      entries: Seq[Spec],
+      symlink: Option[(String, String)] = None,
+      hardlink: Option[(String, String)] = None
+  ): Path =
+    val out = new ByteArrayOutputStream()
+    out.write(Rar5Signature)
+    writeRar5Block(out, 1, Array[Byte](0))
+    def entry(name: String, data: Array[Byte], dir: Boolean, extra: Array[Byte] = Array.emptyByteArray): Unit =
+      val nameBytes = name.getBytes(UTF_8)
+      val crc       = new CRC32
+      crc.update(data)
+      val fixed = ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(crc.getValue.toInt).array()
+      // Flags (directory, CRC), size, attributes, CRC, compression, Unix host and name.
+      val body = Array[Byte](if dir then 5 else 4, data.length.toByte, 0) ++ fixed ++
+        Array[Byte](0, 1, nameBytes.length.toByte) ++ nameBytes
+      writeRar5Block(out, 2, body, extra, data)
+    def link(kind: Int, target: String): Array[Byte] =
+      val name = target.getBytes(UTF_8)
+      Array[Byte]((name.length + 4).toByte, 5, kind.toByte, 0, name.length.toByte) ++ name
+    entries.foreach {
+      case FileSpec(n, c) => entry(n, c.getBytes(UTF_8), dir = false)
+      case DirSpec(n)     => entry(n.stripSuffix("/"), Array.emptyByteArray, dir = true)
+    }
+    symlink.foreach((name, target) => entry(name, Array.emptyByteArray, dir = false, link(1, target)))
+    hardlink.foreach((name, target) => entry(name, Array.emptyByteArray, dir = false, link(4, target)))
+    writeRar5Block(out, 5, Array[Byte](0))
+    Files.write(file, out.toByteArray)
+
+  /** The start of a RAR 5 archive with encrypted names: a header with a salt instead of the main one. */
+  def rar5Locked(file: Path): Path =
+    val out = new ByteArrayOutputStream()
+    out.write(Rar5Signature)
+    writeRar5Block(out, 4, new Array[Byte](3 + 16))
+    Files.write(file, out.toByteArray)
+
+  private def writeRar5Block(
+      out: ByteArrayOutputStream,
+      kind: Int,
+      body: Array[Byte],
+      extra: Array[Byte] = Array.emptyByteArray,
+      data: Array[Byte] = Array.emptyByteArray
+  ): Unit =
+    // All numbers here are below 128, which RAR 5 stores as one byte.
+    val sizes = (if extra.nonEmpty then Array(extra.length.toByte) else Array.emptyByteArray) ++
+      (if data.nonEmpty then Array(data.length.toByte) else Array.emptyByteArray)
+    val flags  = (if extra.nonEmpty then 1 else 0) | (if data.nonEmpty then 2 else 0)
+    val fields = Array[Byte](kind.toByte, flags.toByte) ++ sizes ++ body ++ extra
+    val header = Array[Byte](fields.length.toByte) ++ fields
+    val crc    = new CRC32
+    crc.update(header)
+    out.write(ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(crc.getValue.toInt).array())
+    out.write(header)
+    out.write(data)
+
   private def dosTime(y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int): Int =
     ((y - 1980) << 25) | (mo << 21) | (d << 16) | (h << 11) | (mi << 5) | (s / 2)
 

@@ -627,7 +627,6 @@ object Portuguese extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Arquivos RAR criptografados não podem ser abertos",
     i18n"Encrypted 7z archives cannot be opened" -> "Arquivos 7z criptografados não podem ser abertos",
     i18n"Encrypted 7z entries cannot be read" -> "Itens 7z criptografados não podem ser lidos",
-    i18n"RAR5 archives cannot be opened" -> "Arquivos RAR5 não podem ser abertos",
     i18n"Links cannot be copied here" -> "Links não podem ser copiados aqui",
     i18n"Special files such as devices and pipes cannot be copied" -> "Arquivos especiais como dispositivos e pipes não podem ser copiados",
     i18n"Not possible through a link to a folder" -> "Não é possível através de um link para uma pasta",

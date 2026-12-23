@@ -627,7 +627,6 @@ object Japanese extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "暗号化された RAR アーカイブは開けません",
     i18n"Encrypted 7z archives cannot be opened" -> "暗号化された 7z アーカイブは開けません",
     i18n"Encrypted 7z entries cannot be read" -> "暗号化された 7z の項目は読み込めません",
-    i18n"RAR5 archives cannot be opened" -> "RAR5 アーカイブは開けません",
     i18n"Links cannot be copied here" -> "ここではリンクをコピーできません",
     i18n"Special files such as devices and pipes cannot be copied" -> "デバイスやパイプなどの特殊ファイルはコピーできません",
     i18n"Not possible through a link to a folder" -> "フォルダーへのリンク経由ではできません",

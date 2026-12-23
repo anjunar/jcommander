@@ -627,7 +627,6 @@ object Turkish extends Translation:
     i18n"Encrypted RAR archives cannot be opened" -> "Şifreli RAR arşivleri açılamaz",
     i18n"Encrypted 7z archives cannot be opened" -> "Şifreli 7z arşivleri açılamaz",
     i18n"Encrypted 7z entries cannot be read" -> "Şifreli 7z öğeleri okunamaz",
-    i18n"RAR5 archives cannot be opened" -> "RAR5 arşivleri açılamaz",
     i18n"Links cannot be copied here" -> "Bağlantılar burada kopyalanamaz",
     i18n"Special files such as devices and pipes cannot be copied" -> "Aygıtlar ve kanallar gibi özel dosyalar kopyalanamaz",
     i18n"Not possible through a link to a folder" -> "Bir klasöre giden bağlantı üzerinden mümkün değil",

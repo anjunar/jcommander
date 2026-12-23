@@ -247,7 +247,6 @@ object Texts:
       case "encrypted RAR archive"             => i18n"Encrypted RAR archives cannot be opened"
       case "encrypted 7z archive"              => i18n"Encrypted 7z archives cannot be opened"
       case "encrypted 7z entry"                => i18n"Encrypted 7z entries cannot be read"
-      case "RAR5"                              => i18n"RAR5 archives cannot be opened"
       case "copy link" | "copy directory link" => i18n"Links cannot be copied here"
       case "copy special file"                 => i18n"Special files such as devices and pipes cannot be copied"
       case "operation through a directory link" => i18n"Not possible through a link to a folder"
