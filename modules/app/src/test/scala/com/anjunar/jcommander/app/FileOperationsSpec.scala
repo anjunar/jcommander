@@ -10,7 +10,7 @@ import org.scalatest.funsuite.AnyFunSuite
 import com.anjunar.jcommander.core.{DefaultJobManager, DefaultVfsChangeBus, JobState, MountManager, OperationJob, StreamOperationEngine}
 import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.platform.portable.PortableTrashService
-import com.anjunar.jcommander.spi.{OperationControl, OperationEngine, OperationEvent, VfsSession}
+import com.anjunar.jcommander.spi.{OperationControl, OperationEngine, OperationEvent, TrashService, VfsSession}
 import com.anjunar.jcommander.spi.testkit.{ManualAppThread, ScriptedInteraction}
 import com.anjunar.jcommander.vfs.local.LocalVfsProvider
 
@@ -280,6 +280,42 @@ final class FileOperationsSpec extends AnyFunSuite:
       }
       assert(left(half) == 15L)
       assert(deleteJob.progress.get.itemsDone <= 5L)
+    }
+
+  test("a trash that tells its share moves the progress of a folder, and a cancellation reaches it"):
+    withFiles { (base, _) =>
+      val folder = Files.createDirectory(base.resolve("folder"))
+      (1 to 9).foreach(i => Files.writeString(folder.resolve(s"$i.txt"), "1234567890"))
+      val control = new Control(question => fail(s"Unexpected operation question: $question"))
+      val local = new LocalVfsProvider
+      val mounts = new MountManager:
+        override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
+          Using.resource(local.open(root))(use)
+        override def close(): Unit = ()
+      val trash = new TrashService:
+        override def supported: Boolean = true
+        override def moveToTrash(path: Path): Unit = fail("The trash was not asked for its progress")
+        override def moveToTrash(path: Path, progress: Double => Unit)(using cancel: Cancel): Unit =
+          progress(0.5)
+          cancel.check()
+      val engine = new StreamOperationEngine(mounts, trash)
+      val request = OperationRequest.Remove(Vector(loc(folder)), trash = true)
+
+      val seen = Vector.newBuilder[(Long, Long)]
+      engine.run(request, {
+        case OperationEvent.Progress(value) => seen += value.itemsDone -> value.bytesDone
+        case _                              => ()
+      }, control)
+      assert(seen.result() == Vector(5L -> 45L, 10L -> 90L))
+
+      val stopped = intercept[VfsException] {
+        engine.run(request, {
+          case OperationEvent.Progress(_) => control.stopped = true
+          case OperationEvent.Trashed(_, _) => fail("A cancelled entry is not in the trash")
+          case _ => ()
+        }, control)
+      }
+      assert(stopped.error == VfsError.Cancelled)
     }
 
   test("a transfer cannot copy a directory into its own subtree"):

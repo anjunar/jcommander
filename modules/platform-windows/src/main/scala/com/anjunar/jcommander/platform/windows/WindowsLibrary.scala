@@ -36,9 +36,11 @@ trait WindowsLibrary:
   def discardCopy(staged: Path): Unit
 
   /** IFileOperation of [[ShellKind]] on a library-owned STA thread; blocks until it ends, an
-    * interrupt cancels it at the next item.
+    * interrupt or `cancel` stops it at the next item. `progress` gets the share done (0 to 1).
     */
-  def shellOperation(kind: Int, items: Seq[Path], target: Option[String]): Unit
+  def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: Double => Unit = _ => ())(
+      using cancel: Cancel = Cancel.Uncancelled
+  ): Unit
   def openDefault(path: Path): Unit
   def showProperties(path: Path): Boolean
   def openWith(path: Path): Boolean
@@ -103,10 +105,12 @@ class DefaultWindowsLibrary extends WindowsLibrary:
   override def discardCopy(staged: Path): Unit =
     onPlatform(_.discardCopy(staged))
 
-  override def shellOperation(kind: Int, items: Seq[Path], target: Option[String]): Unit =
+  override def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: Double => Unit)(
+      using cancel: Cancel
+  ): Unit =
     if items.nonEmpty then
       val native = bindings
-      untilDone(stop => native.shellOperation(kind, items, target, stop))
+      untilDone(stop => native.shellOperation(kind, items, target, progress, cancel, stop))
 
   override def openDefault(path: Path): Unit = onPlatform(_.openDefault(path))
   override def showProperties(path: Path): Boolean = onPlatform(_.showProperties(path))
@@ -280,7 +284,14 @@ private[windows] final class WindowsBindings(arena: Arena, handles: Map[WindowsF
 
   // --- Shell and COM (ABI 3) ---
 
-  def shellOperation(kind: Int, items: Seq[Path], target: Option[String], stop: AtomicBoolean): Unit =
+  def shellOperation(
+      kind: Int,
+      items: Seq[Path],
+      target: Option[String],
+      progress: Double => Unit,
+      cancel: Cancel,
+      stop: AtomicBoolean
+  ): Unit =
     Using.resource(Arena.ofConfined()) { local =>
       val operation = if kind == ShellKind.Trash then "trash" else "IFileOperation"
       val subject = items.head.toString
@@ -290,11 +301,20 @@ private[windows] final class WindowsBindings(arena: Arena, handles: Map[WindowsF
       val handle = result.get(ADDRESS, 0)
       val done = local.allocate(JAVA_INT)
       val status = local.allocate(JAVA_INT)
+      val completed = local.allocate(JAVA_INT)
+      val total = local.allocate(JAVA_INT)
       done.set(JAVA_INT, 0, 0)
+      var share = 0.0
       try
         while done.get(JAVA_INT, 0) == 0 do
-          val cancel = if stop.get() || Thread.currentThread().isInterrupted then 1 else 0
-          check(invoke(ShellOpPoll, handle, Int.box(100), Int.box(cancel), done, status), operation, subject)
+          val halt = if stop.get() || cancel.isCancelled || Thread.currentThread().isInterrupted then 1 else 0
+          check(invoke(ShellOpPoll, handle, Int.box(100), Int.box(halt), done, status), operation, subject)
+          check(invoke(ShellOpProgress, handle, completed, total), operation, subject)
+          val all = Integer.toUnsignedLong(total.get(JAVA_INT, 0))
+          val now = if all == 0L then 0.0 else Integer.toUnsignedLong(completed.get(JAVA_INT, 0)).toDouble / all
+          if now > share then
+            share = now.min(1.0)
+            progress(share)
         check(status.get(JAVA_INT, 0), operation, subject)
       finally handles(ShellOpClose).invokeWithArguments(handle)
     }
@@ -448,7 +468,7 @@ private[windows] final class WindowsBindings(arena: Arena, handles: Map[WindowsF
     finally arena.close()
 
 private[windows] object WindowsBindings:
-  private val expectedAbi = 3
+  private val expectedAbi = 4
   private val libraryName = "jcommander_native.dll"
 
   def libraryPath(): Option[Path] =

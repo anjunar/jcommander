@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-#define JCN_ABI_VERSION 3u
+#define JCN_ABI_VERSION 4u
 #define JCN_MAX_DRIVES 26u
 #define JCN_VOLUME_LABEL_CAPACITY 264u
 
@@ -91,6 +91,8 @@ typedef struct jcn_shell_op jcn_shell_op;
 JCN_API uint32_t jcn_shell_op_open(uint32_t kind, const uint16_t* items, const uint16_t* target, jcn_shell_op** out);
 /* Waits up to timeout_ms; cancel != 0 aborts at the next item. done becomes 1 with the final status. */
 JCN_API uint32_t jcn_shell_op_poll(jcn_shell_op* op, uint32_t timeout_ms, uint32_t cancel, uint32_t* done, uint32_t* status);
+/* Work units of the operation as the shell reports them; total is 0 until it knows them. */
+JCN_API uint32_t jcn_shell_op_progress(jcn_shell_op* op, uint32_t* completed, uint32_t* total);
 /* Cancels pending work and waits for the operation thread. */
 JCN_API void jcn_shell_op_close(jcn_shell_op* op);
 

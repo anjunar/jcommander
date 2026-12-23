@@ -17,6 +17,7 @@ object WindowsNativeBuild {
     ("Shutdown", "jcn_shutdown", "void", Vector.empty),
     ("ShellOpOpen", "jcn_shell_op_open", "int", Vector("int", "void*", "void*", "void*")),
     ("ShellOpPoll", "jcn_shell_op_poll", "int", Vector("void*", "int", "int", "void*", "void*")),
+    ("ShellOpProgress", "jcn_shell_op_progress", "int", Vector("void*", "void*", "void*")),
     ("ShellOpClose", "jcn_shell_op_close", "void", Vector("void*")),
     ("ShellOpen", "jcn_shell_open", "int", Vector("void*")),
     ("ShellProperties", "jcn_shell_properties", "int", Vector("void*")),

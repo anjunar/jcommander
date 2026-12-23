@@ -77,6 +77,11 @@ trait TrashService extends PlatformBackend:
   def supported: Boolean
   def moveToTrash(path: Path): Unit
 
+  /** Like [[moveToTrash]], for a trash that looks at every entry of a folder: `progress` gets the share done (0 to 1),
+    * and a cancellation stops it on the way.
+    */
+  def moveToTrash(path: Path, progress: Double => Unit)(using Cancel): Unit = moveToTrash(path)
+
   /** Whether [[restore]] can take entries back out of this trash. */
   def restorable: Boolean = false
 
