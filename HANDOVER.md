@@ -6,7 +6,8 @@
 - **Abbrechen:** Ein beim Zählen abgebrochener Auftrag hat keine Gesamtzahl, deshalb lief sein Balken endlos weiter. `JobPanel.meterValue` hält ihn an. Gelöscht wird nach dem Abbrechen nichts mehr (Test in `FileOperationsSpec`).
 - **Tempo:** Das Zählen fragte jeden Eintrag einzeln ab (`operationEntry`, unter Windows mehrere Dateizugriffe je Datei). `VfsSession.operationEntries` liest den Ordner einmal; lokal kommen die Attribute unter Windows aus dem Verzeichnis selbst (`Files.walkFileTree`). Nur Ordner werden weiter einzeln auf Junctions geprüft.
 - **Papierkorb unter Windows** (gemessen in GitHub Actions, 40.000 Dateien): `IFileOperation` sieht sich zuerst jeden Eintrag an (4 s, ein `UpdateProgress` je Eintrag, abbrechbar) und verschiebt den Ordner dann in einem Schritt (8 s, ohne jede Meldung, nicht abbrechbar). `jcn_shell_op_progress` (ABI 4) und `TrashProgress` geben beides weiter; `JobPanel` zeigt erst Prozent der geprüften Einträge, dann „Wird in den Papierkorb verschoben …“ mit laufendem Balken. Kommt das Abbrechen zu spät, liegt der Ordner im Papierkorb und „Rückgängig“ holt ihn zurück.
-- Patrick hat das schnellere Zählen unter Windows bestätigt (2026-12-23).
+- Patrick hat das schnellere Zählen unter Windows bestätigt (2026-12-23). Die Tests zu Dateioperationen (mit Junction), Papierkorb und lokalen Dateien laufen unter Windows (GitHub Actions) durch.
+- **Offen:** Anzeige beim Papierkorb von Hand unter Windows ansehen.
 
 ## Laufende Arbeit: RAR lesen und schreiben (Port von rars) · Stand 2026-12-23
 
