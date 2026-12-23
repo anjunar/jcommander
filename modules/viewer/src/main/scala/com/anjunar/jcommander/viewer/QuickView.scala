@@ -52,7 +52,7 @@ private final class QuickViewFrame(environment: ViewerEnvironment, location: Loc
     given AbstractComponent = this
     given I18nRuntime = language
     ViewerLanguage.key.provide(language)
-    val pane = new ViewerPane(environment, location)
+    val pane = new ViewerPane(environment, location, attended = false)
     render(this) {
       vbox {
         addClass("quick-view-frame")

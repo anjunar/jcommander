@@ -1,9 +1,9 @@
 package com.anjunar.jcommander.vfs.archive
 
-import java.io.{ByteArrayInputStream, FilterInputStream, InputStream, OutputStream}
+import java.io.{ByteArrayInputStream, FilterInputStream, IOException, InputStream, OutputStream}
 import java.nio.file.{Files, Path}
 import java.nio.file.attribute.FileTime
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
@@ -32,11 +32,24 @@ class SevenZipArchiveBackend extends ArchiveBackend:
 
   override def matchesSignature(head: Array[Byte]): Boolean = ArchiveSignatures.isSevenZip(head)
 
-  override def open(file: Path)(using Cancel): ArchiveHandle =
-    summon[Cancel].check()
-    if SevenZipArchiveBackend.isEmpty(file) then new EmptyHandle else new SevenZipHandle(file)
+  override def open(file: Path)(using Cancel): ArchiveHandle = open(file, ArchivePasswords.None)
 
-  private final class Instance7z(val file: SevenZFile):
+  override def open(file: Path, passwords: ArchivePasswords)(using Cancel): ArchiveHandle =
+    summon[Cancel].check()
+    if SevenZipArchiveBackend.isEmpty(file) then new EmptyHandle
+    else
+      try new SevenZipHandle(file, new Instance7z(file, None), SevenZipLayout.read(file), passwords)
+      catch
+        case _: PasswordRequiredException =>
+          val opened = passwords.unlock(None)(password => SevenZipArchiveBackend.unlessWrong(new Instance7z(file, Some(password))))
+          new SevenZipHandle(file, opened, None, passwords)
+
+  private final class Instance7z(path: Path, val password: Option[String]):
+    val file: SevenZFile =
+      val builder = SevenZFile.builder().setPath(path)
+      password.foreach(p => builder.setPassword(p.toCharArray))
+      builder.get()
+
     val entries: Vector[SevenZArchiveEntry] = file.getEntries.asScala.toVector
 
   /** A new archive: no entries yet, as `archive.pack` creates it (or a zero-byte file). */
@@ -48,23 +61,52 @@ class SevenZipArchiveBackend extends ArchiveBackend:
       SevenZipArchiveBackend.write(target, plan, (item, _) => open(item))
     override def close(): Unit = ()
 
-  private final class SevenZipHandle(path: Path) extends ArchiveHandle:
-    private val pool   = new ConcurrentLinkedQueue[Instance7z]()
+  /** @param first  the archive, with a password if its names are encrypted
+    * @param layout is missing if they are, or if the header could not be read
+    */
+  private final class SevenZipHandle(path: Path, first: Instance7z, layout: Option[SevenZipLayout], passwords: ArchivePasswords)
+      extends ArchiveHandle:
+    private val pools  = new ConcurrentHashMap[Option[String], ConcurrentLinkedQueue[Instance7z]]()
     private val closed = new AtomicBoolean(false)
-    private val first  = create()
-    pool.add(first)
+    private val blocks = new ConcurrentHashMap[Int, String]()
+    giveBack(first)
 
-    private def create(): Instance7z =
-      try new Instance7z(SevenZFile.builder().setPath(path).get())
-      catch case _: PasswordRequiredException => throw VfsException(VfsError.Unsupported("encrypted 7z archive"))
+    private def pool(password: Option[String]): ConcurrentLinkedQueue[Instance7z] =
+      pools.computeIfAbsent(password, _ => new ConcurrentLinkedQueue[Instance7z]())
+
+    private def borrow(password: Option[String]): Instance7z =
+      Option(pool(password).poll()).getOrElse(new Instance7z(path, password))
 
     private def giveBack(instance: Instance7z): Unit =
       if closed.get() then instance.file.close()
-      else pool.add(instance)
+      else pool(instance.password).add(instance)
 
-    private def encrypted(e: SevenZArchiveEntry): Boolean =
-      try e.getContentMethods.asScala.exists(_.getMethod == SevenZMethod.AES256SHA256)
-      catch case NonFatal(_) => false
+    private def encrypted(id: Int): Boolean =
+      layout.fold(first.password.isDefined && first.entries(id).hasStream)(_.isEncrypted(id))
+
+    /** The password for the content of an entry. The entries of one block share it. */
+    private def passwordOf(item: ArchiveItem)(using Cancel): Option[String] =
+      layout.filter(_.isEncrypted(item.id)).fold(first.password) { known =>
+        val block = known.blockOf(item.id)
+        Option(blocks.get(block)).orElse {
+          val password = passwords.unlock(Some(item.name))(p => Option.when(opens(known, block, p))(p))
+          blocks.put(block, password)
+          Some(password)
+        }
+      }
+
+    /** 7z has no check value for passwords, so the start of the block is unpacked. */
+    private def opens(known: SevenZipLayout, block: Int, password: String)(using Cancel): Boolean =
+      val instance = borrow(Some(password))
+      val right = SevenZipArchiveBackend.unlessWrong {
+        val entry = instance.entries(known.firstOf(block))
+        // Damaged packed data shows at once, stored data only in the checksum at the end.
+        val limit = if known.blocks(block).packed then ArchiveIo.ProbeSize else Long.MaxValue
+        val read  = ArchiveIo.probe(instance.file.getInputStream(entry), limit)
+        if read < math.min(entry.getSize, limit) then throw new IOException("entry is cut off")
+      }.isDefined
+      if right then giveBack(instance) else instance.file.close()
+      right
 
     override def items(using Cancel): Iterator[ArchiveItem] =
       first.entries.iterator.zipWithIndex.flatMap { (e, idx) =>
@@ -84,13 +126,13 @@ class SevenZipArchiveBackend extends ArchiveBackend:
               hidden = (attrs & 0x02) != 0,
               readOnly = (attrs & 0x01) != 0,
               unixMode = unix,
-              encrypted = encrypted(e)
+              encrypted = encrypted(idx)
             )
           )
       }
 
     override def open(item: ArchiveItem)(using Cancel): InputStream =
-      val instance = Option(pool.poll()).getOrElse(create())
+      val instance = borrow(passwordOf(item))
       try
         val e = instance.entries.lift(item.id).getOrElse(throw VfsException(VfsError.NotFound(item.name)))
         if !e.hasStream then
@@ -99,7 +141,7 @@ class SevenZipArchiveBackend extends ArchiveBackend:
         else
           val in =
             try instance.file.getInputStream(e)
-            catch case _: PasswordRequiredException => throw VfsException(VfsError.Unsupported("encrypted 7z entry"))
+            catch case _: PasswordRequiredException => throw ArchivePasswords.missing(Some(item.name))
           new FilterInputStream(in):
             private val returned = new AtomicBoolean(false)
             override def close(): Unit =
@@ -115,8 +157,8 @@ class SevenZipArchiveBackend extends ArchiveBackend:
           catch case NonFatal(_) => ()
           throw t
 
-    // Without the password an encrypted entry cannot be packed again.
-    override def canWrite: Boolean = !first.entries.exists(encrypted)
+    // An encrypted entry would be packed again without encryption.
+    override def canWrite: Boolean = layout.exists(!_.blocks.exists(_.encrypted))
 
     override def rewrite(target: Path, plan: Seq[PlannedEntry])(using Cancel): Unit =
       SevenZipArchiveBackend.write(target, plan, (item, entry) => {
@@ -127,13 +169,22 @@ class SevenZipArchiveBackend extends ArchiveBackend:
 
     override def close(): Unit =
       if closed.compareAndSet(false, true) then
-        var next = pool.poll()
-        while next != null do
-          try next.file.close()
-          catch case NonFatal(_) => ()
-          next = pool.poll()
+        pools.values.forEach { pool =>
+          var next = pool.poll()
+          while next != null do
+            try next.file.close()
+            catch case NonFatal(_) => ()
+            next = pool.poll()
+        }
 
 object SevenZipArchiveBackend:
+  /** The result of `body`, or nothing if it fails as it does with a wrong password. */
+  private def unlessWrong[A](body: => A): Option[A] =
+    try Some(body)
+    catch
+      case e: VfsException                        => throw e
+      case _: IOException | _: RuntimeException => None
+
   /** The 32-byte start header 7-Zip writes for an archive without entries (no next header), or no bytes at all. */
   def isEmpty(file: Path): Boolean =
     val size = Files.size(file)

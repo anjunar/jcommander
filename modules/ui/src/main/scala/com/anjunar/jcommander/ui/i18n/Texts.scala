@@ -190,11 +190,12 @@ object Texts:
         i18n"${named("free", arg("free"))} free of ${named("total", arg("total"))} (${named("percent", arg("percent"))} %)"
       case "jobs.count"           => i18n"${named("count", arg("count"))} jobs"
       case "notice.detachLastTab" => i18n"The last tab of a panel stays in its window"
-      case "archive.name"         => i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)"
+      case "archive.name"         => i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)"
       case "remote.title"         => i18n"Connect to a server"
       case "secret.password" =>
         i18n"Password for ${named("user", arg("user"))}@${named("host", arg("host"))}"
       case "secret.passphrase" => i18n"Passphrase of the key for ${named("host", arg("host"))}"
+      case "secret.archive" => i18n"Password for the archive ${named("name", arg("name"))}"
       case "hostKey.unknown" =>
         i18n"The server ${named("host", arg("host"))} is not known yet. Its ${named("keyType", arg("type"))} key has this fingerprint:"
       case "hostKey.changed" =>
@@ -231,6 +232,7 @@ object Texts:
     val Scheme        = "scheme '(.+)'".r
     val ArchiveFormat = "archive format of (.+)".r
     val Encrypted     = "encrypted entry (.+)".r
+    val Locked        = "password of (.+)".r
     val ZipMethod     = "zip compression method (.+)".r
     val MoveAcross    = "rename (.+) → (.+)".r
     val Rename        = "rename (.+)".r
@@ -244,10 +246,7 @@ object Texts:
       case "search results"                    => i18n"Search results cannot be changed"
       case "write archive"                     => i18n"Archives of this format cannot be written"
       case "write compressed tar"              => i18n"Compressed tar archives cannot be written"
-      case "encrypted RAR archive"             => i18n"Encrypted RAR archives cannot be opened"
-      case "encrypted 7z archive"              => i18n"Encrypted 7z archives cannot be opened"
-      case "encrypted 7z entry"                => i18n"Encrypted 7z entries cannot be read"
-      case "RAR5"                              => i18n"RAR5 archives cannot be opened"
+      case "password of the archive"           => i18n"The archive is encrypted. Open it to enter the password."
       case "copy link" | "copy directory link" => i18n"Links cannot be copied here"
       case "copy special file"                 => i18n"Special files such as devices and pipes cannot be copied"
       case "operation through a directory link" => i18n"Not possible through a link to a folder"
@@ -259,6 +258,7 @@ object Texts:
       case Scheme(scheme)        => i18n"Addresses of the type “$scheme” are not supported"
       case ArchiveFormat(name)   => i18n"The archive format of $name is not supported"
       case Encrypted(name)       => i18n"$name is encrypted and cannot be read"
+      case Locked(name)          => i18n"$name is encrypted. Open it to enter the password."
       case ZipMethod(method)     => i18n"The zip compression method $method is not supported"
       case MoveAcross(from, to)  => i18n"$from cannot be moved to $to: they lie on different shares"
       case ReadOnly(_, archive)  => i18n"$archive cannot be changed: this archive format is read-only"

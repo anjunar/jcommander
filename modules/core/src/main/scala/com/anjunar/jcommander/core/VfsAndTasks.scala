@@ -2,7 +2,7 @@ package com.anjunar.jcommander.core
 
 import java.io.IOException
 import java.nio.file.*
-import java.util.concurrent.Executors
+import java.util.concurrent.{CompletableFuture, ExecutionException, Executors, TimeUnit, TimeoutException}
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
@@ -59,6 +59,11 @@ class DefaultMountManager(providerBeans: Instance[VfsProvider]) extends MountMan
   private val lock    = new AnyRef
   private val mounted = mutable.HashMap.empty[RootRef, MountedSession]
 
+  /** Roots that a thread is opening. That takes place outside of the lock, since it can take long and may
+    * ask the user for a password.
+    */
+  private val opening = mutable.HashMap.empty[RootRef, CompletableFuture[MountedSession]]
+
   private lazy val providerByScheme: Map[String, VfsProvider] =
     providerBeans.iterator.map(p => p.scheme -> p).toMap
 
@@ -82,23 +87,59 @@ class DefaultMountManager(providerBeans: Instance[VfsProvider]) extends MountMan
       override def close(): Unit = if released.compareAndSet(false, true) then release(root, entry)
 
   private def acquire(root: RootRef)(using Cancel): MountedSession =
-    lock.synchronized {
+    val next = lock.synchronized {
       mounted.get(root) match
         case Some(existing) if !existing.closed =>
           existing.refCount += 1
-          existing
+          Left(existing)
         case _ =>
-          val provider = providerByScheme.getOrElse(
-            root.scheme,
-            throw VfsException(VfsError.Unsupported(s"scheme '${root.scheme}'"))
-          )
-          val session = provider.open(root)
-          val fresh   = new MountedSession(session)
-          fresh.refCount = 1
-          mounted.put(root, fresh)
-          ensureSweeper()
-          fresh
+          opening.get(root) match
+            case Some(other) => Right(other -> false)
+            case None =>
+              val own = new CompletableFuture[MountedSession]
+              opening.put(root, own)
+              Right(own -> true)
     }
+    next match
+      case Left(existing)      => existing
+      case Right((own, true))  => mount(root, own)
+      case Right((other, _))   =>
+        awaitOpened(other)
+        acquire(root)
+
+  private def mount(root: RootRef, own: CompletableFuture[MountedSession])(using cancel: Cancel): MountedSession =
+    try
+      val provider = providerByScheme.getOrElse(
+        root.scheme,
+        throw VfsException(VfsError.Unsupported(s"scheme '${root.scheme}'"))
+      )
+      val fresh = new MountedSession(provider.open(root))
+      fresh.refCount = 1
+      lock.synchronized {
+        mounted.put(root, fresh)
+        opening.remove(root)
+        ensureSweeper()
+      }
+      own.complete(fresh)
+      fresh
+    catch
+      case error: Throwable =>
+        lock.synchronized(opening.remove(root))
+        // Whoever waits shares the failure, unless it only concerns this caller.
+        if cancel.isCancelled || !cancel.attended then own.complete(null) else own.completeExceptionally(error)
+        throw error
+
+  /** Waits until another thread has opened a root or given up. */
+  private def awaitOpened(other: CompletableFuture[MountedSession])(using Cancel): Unit =
+    var waiting = true
+    while waiting do
+      summon[Cancel].check()
+      try
+        other.get(100, TimeUnit.MILLISECONDS)
+        waiting = false
+      catch
+        case _: TimeoutException   => ()
+        case e: ExecutionException => throw e.getCause
 
   private def release(root: RootRef, entry: MountedSession): Unit =
     var toClose: Option[VfsSession] = None

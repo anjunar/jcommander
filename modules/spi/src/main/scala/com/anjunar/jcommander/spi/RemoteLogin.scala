@@ -73,6 +73,6 @@ object RemoteLogin:
   val MaxPrompts: Int = 3
 
   def rejected(kind: SecretKind): String = kind match
-    case SecretKind.Password      => "password rejected"
+    case SecretKind.Password | SecretKind.Archive => "password rejected"
     case SecretKind.KeyPassphrase => "passphrase rejected"
     case SecretKind.AccessSecret  => "access key rejected"

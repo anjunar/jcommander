@@ -13,7 +13,6 @@ lazy val emberVersion           = "3.5.0"
 lazy val scalaTestVersion       = "3.2.20"
 lazy val commonsCompressVersion = "1.28.0"
 lazy val xzVersion              = "1.10"
-lazy val junrarVersion          = "7.5.5"
 lazy val jschVersion            = "2.28.9"
 lazy val sshdVersion            = "2.20.1"
 lazy val smbjVersion            = "0.15.0"
@@ -91,6 +90,16 @@ lazy val domain = project
   .settings(commonSettings)
   .settings(
     name := "jcommander-domain",
+    libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test
+  )
+
+// --- RAR reader (Scala stdlib only; ported from rars, Apache License 2.0, see modules/rar/NOTICE) ---
+
+lazy val rar = project
+  .in(file("modules/rar"))
+  .settings(commonSettings)
+  .settings(
+    name := "jcommander-rar",
     libraryDependencies += "org.scalatest" %% "scalatest-funsuite" % scalaTestVersion % Test
   )
 
@@ -173,7 +182,7 @@ lazy val vfsLocal = project
 
 lazy val vfsArchive = project
   .in(file("modules/vfs-archive"))
-  .dependsOn(spi, spiTestkit % Test)
+  .dependsOn(spi, rar % "compile->compile;test->test", spiTestkit % Test)
   .enablePlugins(ScalaEeCdiPlugin)
   .settings(cdiLibrarySettings)
   .settings(
@@ -181,7 +190,6 @@ lazy val vfsArchive = project
     libraryDependencies ++= Seq(
       "org.apache.commons" % "commons-compress"   % commonsCompressVersion,
       "org.tukaani"        % "xz"                 % xzVersion,
-      "com.github.junrar"  % "junrar"             % junrarVersion,
       "org.scalatest"     %% "scalatest-funsuite" % scalaTestVersion % Test
     )
   )
@@ -503,6 +511,7 @@ lazy val root = {
   val aggregateRoot = Project("root", file("."))
   .aggregate(
     domain,
+    rar,
     spi,
     spiTestkit,
     state,

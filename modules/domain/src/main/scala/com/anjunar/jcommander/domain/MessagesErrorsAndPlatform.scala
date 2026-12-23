@@ -52,10 +52,18 @@ final class VfsException(val error: VfsError, cause: Throwable | Null = null)
 trait Cancel:
   def isCancelled: Boolean
 
+  /** Whether the user started this work and expects questions, such as one for a password. */
+  def attended: Boolean = true
+
   final def check(): Unit =
     if isCancelled then throw VfsException(VfsError.Cancelled)
 
 object Cancel:
+  /** `cancel` for work that happens along the way, like a preview, and must not ask anything. */
+  def unattended(cancel: Cancel): Cancel = new Cancel:
+    override def isCancelled: Boolean = cancel.isCancelled
+    override def attended: Boolean    = false
+
   val Uncancelled: Cancel = new Cancel:
     override def isCancelled: Boolean = false
 

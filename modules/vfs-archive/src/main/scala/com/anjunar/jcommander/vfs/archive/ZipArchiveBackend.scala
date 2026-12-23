@@ -1,21 +1,24 @@
 package com.anjunar.jcommander.vfs.archive
 
 import java.io.{FilterInputStream, InputStream}
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.charset.{Charset, StandardCharsets}
 import java.nio.file.{Files, Path, StandardOpenOption}
 import java.nio.file.attribute.FileTime
+import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
-import org.apache.commons.compress.archivers.zip.{UnicodePathExtraField, Zip64Mode, ZipArchiveEntry, ZipArchiveOutputStream, ZipFile, ZipMethod}
+import org.apache.commons.compress.archivers.zip.{UnicodePathExtraField, Zip64Mode, ZipArchiveEntry, ZipArchiveOutputStream, ZipFile}
 
 import com.anjunar.jcommander.domain.{Cancel, EntryKind, VfsError, VfsException}
 import com.anjunar.jcommander.spi.RandomReadChannel
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 
 /** ZIP read and write (Apache Commons Compress). Stored entries offer positioned reads; writing
-  * rewrites the archive, copying unchanged entries raw (no recompression).
+  * rewrites the archive, copying unchanged entries raw (no recompression). Archives with encrypted
+  * entries are read-only.
   */
 @ApplicationScoped
 class ZipArchiveBackend extends ArchiveBackend:
@@ -28,15 +31,20 @@ class ZipArchiveBackend extends ArchiveBackend:
 
   override def matchesSignature(head: Array[Byte]): Boolean = ArchiveSignatures.isZip(head)
 
-  override def open(file: Path)(using Cancel): ArchiveHandle =
+  override def open(file: Path)(using Cancel): ArchiveHandle = open(file, ArchivePasswords.None)
+
+  override def open(file: Path, passwords: ArchivePasswords)(using Cancel): ArchiveHandle =
     summon[Cancel].check()
     // A zero-byte file is an empty archive (it becomes a real one on the first sync).
-    if Files.size(file) == 0 then new ZipHandle(file, None)
-    else new ZipHandle(file, Some(ZipArchiveBackend.openZip(file)))
+    if Files.size(file) == 0 then new ZipHandle(file, None, passwords)
+    else new ZipHandle(file, Some(ZipArchiveBackend.openZip(file)), passwords)
 
-  private final class ZipHandle(file: Path, zip: Option[ZipFile]) extends ArchiveHandle:
+  private final class ZipHandle(file: Path, zip: Option[ZipFile], passwords: ArchivePasswords) extends ArchiveHandle:
     private val entries: Vector[ZipArchiveEntry] =
       zip.fold(Vector.empty)(_.getEntries.asScala.toVector)
+
+    /** The passwords that opened an entry. Mostly there is only one. */
+    private val unlocked = new AtomicReference(Vector.empty[Array[Byte]])
 
     private var channelRef: FileChannel | Null = null
 
@@ -74,10 +82,30 @@ class ZipArchiveBackend extends ArchiveBackend:
 
     override def open(item: ArchiveItem)(using Cancel): InputStream =
       val e = entry(item)
-      if !zip.get.canReadEntryData(e) then
-        val method = Option(ZipMethod.getMethodByCode(e.getMethod)).fold(e.getMethod.toString)(_.toString)
-        throw VfsException(VfsError.Unsupported(s"zip compression method $method"))
-      zip.get.getInputStream(e)
+      if e.getGeneralPurposeBit.usesEncryption() then openEncrypted(e)
+      else if !zip.get.canReadEntryData(e) then
+        throw VfsException(VfsError.Unsupported(s"zip compression method ${ZipDecryption.methodName(e.getMethod)}"))
+      else zip.get.getInputStream(e)
+
+    private def openEncrypted(e: ZipArchiveEntry)(using Cancel): InputStream =
+      val decryption = new ZipDecryption(e, checkBytes(e), () => zip.get.getRawInputStream(e))
+      val password = unlocked.get.find(decryption.accepts(_, known = true)).getOrElse {
+        passwords.unlock(Some(e.getName)) { text =>
+          val fitting = ZipDecryption.encodings(text).find(decryption.accepts(_, known = false))
+          fitting.foreach(bytes => unlocked.updateAndGet(_ :+ bytes))
+          fitting
+        }
+      }
+      decryption.open(password)
+
+    /** ZipCrypto repeats the highest byte of the checksum, or of the time if the checksum was not known yet. */
+    private def checkBytes(e: ZipArchiveEntry): Set[Int] =
+      val crc = (e.getCrc >>> 24).toInt & 0xff
+      if !e.getGeneralPurposeBit.usesDataDescriptor() then Set(crc)
+      else
+        val time = ByteBuffer.allocate(1)
+        channel.read(time, e.getLocalHeaderOffset + 11)
+        Set(crc, time.get(0) & 0xff)
 
     override def openRandom(item: ArchiveItem)(using Cancel): Option[RandomReadChannel] =
       val e = entry(item)
@@ -88,7 +116,7 @@ class ZipArchiveBackend extends ArchiveBackend:
 
     override def randomAccess: Boolean = true
 
-    // Raw copies would lose the encryption flag of encrypted entries: such archives stay read-only.
+    // Raw copies would lose the encryption flag, and new entries would lie next to them unencrypted.
     override def canWrite: Boolean = !entries.exists(_.getGeneralPurposeBit.usesEncryption())
 
     override def rewrite(target: Path, plan: Seq[PlannedEntry])(using Cancel): Unit =

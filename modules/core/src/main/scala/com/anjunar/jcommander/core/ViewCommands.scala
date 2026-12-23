@@ -275,12 +275,21 @@ object ArchiveCommands:
     Array[Byte]('7', 'z', 0xbc.toByte, 0xaf.toByte, 0x27, 0x1c, 0, 4) ++
       (0 until 4).map(i => ((value >>> (8 * i)) & 0xff).toByte) ++ Array.fill[Byte](20)(0)
 
+  /** An empty RAR 5 archive: the signature, the main header, and the header that ends every archive. */
+  val EmptyRar: Array[Byte] =
+    def header(fields: Byte*): Array[Byte] =
+      val crc = new java.util.zip.CRC32
+      crc.update(fields.toArray)
+      (0 until 4).map(i => (crc.getValue >>> (8 * i)).toByte).toArray ++ fields
+    Array[Byte]('R', 'a', 'r', '!', 0x1a, 7, 1, 0) ++ header(3, 1, 0, 0) ++ header(3, 5, 4, 0)
+
   /** The bytes of an empty archive of the writable format the name asks for, if it is one. */
   def emptyArchive(name: String): Option[Array[Byte]] =
     val lower = name.toLowerCase(java.util.Locale.ROOT)
     if lower.endsWith(".zip") then Some(EmptyZip)
     else if lower.endsWith(".tar") then Some(EmptyTar)
     else if lower.endsWith(".7z") then Some(EmptySevenZip)
+    else if lower.endsWith(".rar") then Some(EmptyRar)
     else if lower.endsWith(".tar.gz") || lower.endsWith(".tgz") then
       val bytes = new java.io.ByteArrayOutputStream()
       val gzip  = new java.util.zip.GZIPOutputStream(bytes)

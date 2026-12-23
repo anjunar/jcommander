@@ -277,8 +277,11 @@ class DefaultSearchService(
       announce(job, force = true)
     }
 
-  /** Whether the file's text contains the content filter's text; unreadable files do not. */
-  private def contains(file: Location, matcher: SearchMatcher)(using Cancel): Boolean =
+  /** Whether the file's text contains the content filter's text; unreadable files do not, and neither do
+    * encrypted ones whose password is not known yet.
+    */
+  private def contains(file: Location, matcher: SearchMatcher)(using cancel: Cancel): Boolean =
+    given Cancel = Cancel.unattended(cancel)
     matcher.contentFinder.exists { finder =>
       try
         mounts.withSession(file.root) { session =>
