@@ -1,6 +1,6 @@
 /* Ported from rars (https://github.com/bitplane/rars), archive.rs, rar50.rs and rar15_40.rs
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 
@@ -76,8 +76,15 @@ private[rar] final case class FileRecord(
   *
   * @param volume whether the file is part of a multi-volume set
   * @param next   whether another volume follows; `None` if the file does not say
+  * @param layout what is needed to write the archive again, if that is possible without a loss
   */
-private[rar] final case class VolumeHeaders(solid: Boolean, volume: Boolean, next: Option[Boolean], records: Vector[FileRecord])
+private[rar] final case class VolumeHeaders(
+    solid: Boolean,
+    volume: Boolean,
+    next: Option[Boolean],
+    records: Vector[FileRecord],
+    layout: Option[Layout50] = None
+)
 
 /** Positioned reads of an archive file, counted from its RAR signature. */
 private[rar] final class ArchiveFile(val path: Path, channel: FileChannel, val offset: Long) extends AutoCloseable:
@@ -102,6 +109,9 @@ private[rar] final class Fields(bytes: Array[Byte], private var at: Int, val end
     val from = at
     at += count
     from
+
+  /** The fields from here on, to be read a second time. */
+  def copy(): Fields = new Fields(bytes, at, end)
 
   def position: Int = at
   def left: Int     = end - at

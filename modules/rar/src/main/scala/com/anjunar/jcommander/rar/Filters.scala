@@ -1,10 +1,10 @@
 /* Ported from rars (https://github.com/bitplane/rars), codec/filters.rs and codec/rar50.rs
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 
-/** The reversible transforms that RAR applies before packing, undone in place. */
+/** The reversible transforms that RAR applies before packing, done and undone in place. */
 private[rar] object Filters:
 
   /** Size that x86 addresses are taken modulo. */
@@ -65,3 +65,35 @@ private[rar] object Filters:
         data(p + 1) = (value >> 8).toByte
         data(p + 2) = (value >> 16).toByte
       at += 4
+
+  /** The delta filter: puts the bytes of each channel together, as differences. */
+  def encodeDelta(data: Array[Byte], from: Int, length: Int, channels: Int): Unit =
+    val plain  = java.util.Arrays.copyOfRange(data, from, from + length)
+    var target = from
+    var ch     = 0
+    while ch < channels do
+      var previous = 0
+      var i        = ch
+      while i < length do
+        data(target) = (previous - plain(i)).toByte
+        previous = plain(i)
+        target += 1
+        i += channels
+      ch += 1
+
+  /** Turns relative x86 call and jump targets into absolute ones, as RAR 5 does. */
+  def encodeX86(data: Array[Byte], from: Int, length: Int, offset: Int): Unit =
+    val end = from + length
+    var at  = from
+    while at <= end - 5 do
+      val op = data(at) & 0xfe
+      at += 1
+      if op == 0xe8 then
+        val position = (offset + (at - from)) & (X86FileSize - 1)
+        val address  = getInt(data, at)
+        val absolute = address + position
+        if absolute >= 0 && absolute < X86FileSize then putInt(data, at, absolute)
+        else
+          val wrapped = address - X86FileSize
+          if wrapped < 0 && wrapped + position >= 0 then putInt(data, at, wrapped)
+        at += 4

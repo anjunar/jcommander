@@ -321,7 +321,7 @@ object Portuguese extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} livres de {total} ({percent}%)",
     i18n"$count jobs" -> "{count|# tarefa|# tarefas}",
     i18n"The last tab of a panel stays in its window" -> "A última aba de um painel permanece na sua janela",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Nome do novo arquivo compactado (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Nome do novo arquivo compactado (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Conectar a um servidor",
     i18n"Password for $user@$host" -> "Senha para {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Frase secreta da chave para {host}",

@@ -1,40 +1,49 @@
 /* Ported from rars (https://github.com/bitplane/rars), rar50.rs and filename.rs
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.zip.CRC32
+import scala.collection.mutable
 
 /** Headers of RAR 5 and 7. */
 private[rar] object Headers50:
   private val SignatureSize = 8
 
-  private val Main    = 1L
-  private val File    = 2L
+  val Main            = 1L
+  val File            = 2L
+  private val Service = 3L
   private val Encrypt = 4L
-  private val End     = 5L
+  val End             = 5L
 
-  private val BlockExtra       = 0x01L
-  private val BlockData        = 0x02L
+  val BlockExtra               = 0x01L
+  val BlockData                = 0x02L
   private val BlockSplitBefore = 0x08L
   private val BlockSplitAfter  = 0x10L
 
-  private val MainVolume = 0x01L
-  private val MainSolid  = 0x04L
+  /** Belongs to the file before. */
+  private val BlockChild = 0x20L
 
-  private val FileDirectory   = 0x01L
-  private val FileTime        = 0x02L
-  private val FileCrc         = 0x04L
+  private val MainVolume   = 0x01L
+  val MainSolid            = 0x04L
+  private val MainRecovery = 0x08L
+  private val MainLocked   = 0x10L
+
+  val FileDirectory           = 0x01L
+  val FileTime                = 0x02L
+  val FileCrc                 = 0x04L
   private val FileUnknownSize = 0x08L
 
-  private val ExtraEncryption = 1L
-  private val ExtraHash       = 2L
-  private val ExtraTime       = 3L
-  private val ExtraVersion    = 4L
-  private val ExtraLink       = 5L
+  val MainExtraLocator = 1L
+
+  val ExtraEncryption = 1L
+  val ExtraHash       = 2L
+  val ExtraTime       = 3L
+  val ExtraVersion    = 4L
+  val ExtraLink       = 5L
 
   /** Seconds from 1601 to 1970. */
   private val WindowsEpoch = 11644473600L
@@ -51,6 +60,8 @@ private[rar] object Headers50:
     if main.kind != Main then throw RarException.corrupt("RAR 5 main header is missing")
     val flags   = main.fields.vint()
     val records = Vector.newBuilder[FileRecord]
+    val layout  = new LayoutBuilder(main.extra)
+    if headerKey.isDefined || file.offset != 0 || (flags & (MainVolume | MainRecovery | MainLocked)) != 0 then layout.giveUp()
     var next    = Option.empty[Boolean]
     var at      = main.next
     var ended   = false
@@ -62,12 +73,59 @@ private[rar] object Headers50:
       current match
         case None => ended = true
         case Some(block) =>
+          val whole = file.fragment(at, block.next - at)
           at = block.next
-          if block.kind == File then records += fileRecord(file, block)
-          else if block.kind == End then
+          if block.kind == File then
+            layout.file(block)
+            records += fileRecord(file, block)
+          else if block.kind != End then layout.other(block, whole)
+          if block.kind == End then
             next = Some(block.fields.left > 0 && (block.fields.vint() & 1) != 0)
             ended = true
-    VolumeHeaders((flags & MainSolid) != 0, (flags & MainVolume) != 0, next, records.result())
+    // What follows the end, or an end that is missing, is not understood well enough to write it again.
+    if next.isEmpty || at != file.length then layout.giveUp()
+    VolumeHeaders((flags & MainSolid) != 0, (flags & MainVolume) != 0, next, records.result(), layout.result())
+
+  /** Collects what an archive holds besides the content of its files. */
+  private final class LayoutBuilder(mainExtra: Fields):
+    private var known      = true
+    private val mainExtras = extras(mainExtra.copy()).filter(_.kind != MainExtraLocator)
+    private val comments   = Vector.newBuilder[Fragment]
+    private val files      = mutable.ArrayBuffer.empty[FileBlock50]
+
+    /** Notes that the archive cannot be written again without a loss. */
+    def giveUp(): Unit = known = false
+
+    def file(block: Block): Unit =
+      if (block.flags & (BlockSplitBefore | BlockSplitAfter)) != 0 || (block.fields.copy().vint() & FileUnknownSize) != 0 then giveUp()
+      if known then files += FileBlock50(FileHeader50.read(block.fields.copy(), extras(block.extra.copy())), Vector.empty)
+
+    def other(block: Block, whole: Fragment): Unit =
+      val name = if block.kind == Service then serviceName(block.fields.copy()) else ""
+      name match
+        case "CMT" => comments += whole
+        // An index of the headers, which would be wrong afterwards.
+        case "QO" => ()
+        case _ if block.kind == Service && files.nonEmpty && ((block.flags & BlockChild) != 0 || name == "ACL" || name == "STM") =>
+          files(files.length - 1) = files.last.copy(children = files.last.children :+ whole)
+        case _ => giveUp()
+
+    def result(): Option[Layout50] = Option.when(known)(Layout50(mainExtras, comments.result(), files.toVector))
+
+  private def serviceName(fields: Fields): String =
+    try new String(FileHeader50.read(fields, Vector.empty).name, StandardCharsets.UTF_8)
+    catch case _: RarException => ""
+
+  /** The extra records as they are. Those that are cut short end the list, as in RAR itself. */
+  private def extras(area: Fields): Vector[Extra50] =
+    val found = Vector.newBuilder[Extra50]
+    var ended = false
+    while !ended && area.left > 0 do
+      try
+        val data = area.section(area.size())
+        found += Extra50(data.vint(), data.bytes(data.left))
+      catch case _: RarException => ended = true
+    found.result()
 
   private def archiveKey(fields: Fields, keys: Keys): Array[Byte] =
     if fields.vint() != 0 then throw RarException.unsupported("RAR 5 header encryption version")
@@ -234,3 +292,44 @@ private[rar] object Headers50:
     val name = new String(bytes.takeWhile(_ != 0), StandardCharsets.UTF_8)
     if name.indexOf('\ufffe') < 0 then name
     else name.filter(_ != '\ufffe').map(c => if c >= '\ue080' && c <= '\ue0ff' then (c - 0xe000).toChar else c)
+
+/** An extra record: its data follows the kind. */
+private[rar] final case class Extra50(kind: Long, data: Array[Byte])
+
+/** The fields of a RAR 5 file header, to be written again.
+  *
+  * @param time seconds since 1970, if the header itself has them
+  */
+private[rar] final case class FileHeader50(
+    flags: Long,
+    size: Long,
+    attributes: Long,
+    time: Option[Int],
+    crc: Option[Int],
+    compression: Long,
+    host: Long,
+    name: Array[Byte],
+    extras: Vector[Extra50]
+):
+  def without(kinds: Long*): FileHeader50 = copy(extras = extras.filterNot(extra => kinds.contains(extra.kind)))
+
+private[rar] object FileHeader50:
+  def read(fields: Fields, extras: Vector[Extra50]): FileHeader50 =
+    val flags = fields.vint()
+    FileHeader50(
+      flags = flags,
+      size = fields.vint(),
+      attributes = fields.vint(),
+      time = Option.when((flags & Headers50.FileTime) != 0)(fields.i32()),
+      crc = Option.when((flags & Headers50.FileCrc) != 0)(fields.i32()),
+      compression = fields.vint(),
+      host = fields.vint(),
+      name = fields.bytes(fields.size()),
+      extras = extras
+    )
+
+/** A file and the blocks that belong to it, such as access rights and further streams. */
+private[rar] final case class FileBlock50(header: FileHeader50, children: Vector[Fragment])
+
+/** What a RAR 5 archive consists of, with one of `files` for each entry. */
+private[rar] final case class Layout50(mainExtras: Vector[Extra50], comments: Vector[Fragment], files: Vector[FileBlock50])

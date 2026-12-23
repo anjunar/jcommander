@@ -321,7 +321,7 @@ object ChineseSimplified extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} 可用，共 {total} ({percent}%)",
     i18n"$count jobs" -> "{count} 个任务",
     i18n"The last tab of a panel stays in its window" -> "面板的最后一个标签页保留在其窗口中",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "新压缩包的名称 (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "新压缩包的名称 (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "连接到服务器",
     i18n"Password for $user@$host" -> "{user}@{host} 的密码",
     i18n"Passphrase of the key for $host" -> "{host} 密钥的口令",

@@ -190,7 +190,7 @@ object Texts:
         i18n"${named("free", arg("free"))} free of ${named("total", arg("total"))} (${named("percent", arg("percent"))} %)"
       case "jobs.count"           => i18n"${named("count", arg("count"))} jobs"
       case "notice.detachLastTab" => i18n"The last tab of a panel stays in its window"
-      case "archive.name"         => i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)"
+      case "archive.name"         => i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)"
       case "remote.title"         => i18n"Connect to a server"
       case "secret.password" =>
         i18n"Password for ${named("user", arg("user"))}@${named("host", arg("host"))}"

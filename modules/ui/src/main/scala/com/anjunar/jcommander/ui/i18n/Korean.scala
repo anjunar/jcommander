@@ -321,7 +321,7 @@ object Korean extends Translation:
     i18n"$free free of $total ($percent %)" -> "{total} 중 {free} 사용 가능 ({percent}%)",
     i18n"$count jobs" -> "작업 {count}개",
     i18n"The last tab of a panel stays in its window" -> "패널의 마지막 탭은 해당 창에 남습니다",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "새 압축 파일 이름 (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "새 압축 파일 이름 (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "서버에 연결",
     i18n"Password for $user@$host" -> "{user}@{host} 암호",
     i18n"Passphrase of the key for $host" -> "{host} 키의 암호 문구",

@@ -321,7 +321,7 @@ object Dutch extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} vrij van {total} ({percent}%)",
     i18n"$count jobs" -> "{count|# taak|# taken}",
     i18n"The last tab of a panel stays in its window" -> "Het laatste tabblad van een paneel blijft in zijn venster",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Naam van het nieuwe archief (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Naam van het nieuwe archief (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Met een server verbinden",
     i18n"Password for $user@$host" -> "Wachtwoord voor {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Wachtwoordzin van de sleutel voor {host}",

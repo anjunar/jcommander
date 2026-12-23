@@ -49,7 +49,7 @@ On Linux, unpack the `.tar.gz` anywhere and run `JCommander` (with optional `./i
 
 **Editor (F4).** Word documents (.docx, .dotx) and Markdown files open in an editor of their own, all other files in the text editor. If a Word document cannot be preserved completely, JCommander asks before saving. The name used for comments and changes is defined in the settings. The editor comes from the sister project [`scala-ee-ui-ember`](https://github.com/anjunar/scala-ee-ui-ember) ([live demo](https://anjunar.github.io/scala-ee-ui-ember/)).
 
-**Archives.** They can be entered like folders, even when nested. ZIP, 7z, TAR and TAR.GZ can be read and written, but encrypted ZIP and 7z archives cannot be changed. TAR.BZ2, TAR.XZ, ISO and RAR (all versions from 1.3 to 7, including solid and multi-volume archives) are read-only. Encrypted entries are listed but cannot be read yet. Alt+F5 packs into a new archive, Alt+F9 unpacks.
+**Archives.** They can be entered like folders, even when nested. ZIP, 7z, RAR 5, TAR and TAR.GZ can be read and written, but encrypted ZIP and 7z archives cannot be changed. RAR archives of all other versions from 1.3 to 7 can be read, including solid and multi-volume ones. They are read-only, as are RAR 5 archives that are locked, split into volumes, or have a recovery record or encrypted names. TAR.BZ2, TAR.XZ and ISO are read-only too. Encrypted entries are listed but cannot be read yet. Alt+F5 packs into a new archive, Alt+F9 unpacks.
 
 **Servers.** F11 connects to SFTP, WebDAV, S3 and SMB. Connections are saved as profiles. Passwords are not kept in `config.json` but in the system's secret store, if there is one. Unknown host keys, and TLS certificates the system does not trust, have to be confirmed.
 
@@ -202,4 +202,4 @@ Remove-Item Env:JCOMMANDER_VERIFY_NATIVE_DRAG
 
 ## License
 
-JCommander is available under the [MIT License](LICENSE). Third-party libraries included in the native installers (such as OpenJDK, OpenJFX, Apache Commons Compress, JSch, XZ for Java, commonmark, jsoup and SnakeYAML Engine) carry their own licenses. The RAR reader in `modules/rar` is a Scala port of [rars](https://github.com/bitplane/rars) and is available under the [Apache License 2.0](modules/rar/LICENSE); see its [NOTICE](modules/rar/NOTICE).
+JCommander is available under the [MIT License](LICENSE). Third-party libraries included in the native installers (such as OpenJDK, OpenJFX, Apache Commons Compress, JSch, XZ for Java, commonmark, jsoup and SnakeYAML Engine) carry their own licenses. The RAR support in `modules/rar` is a Scala port of [rars](https://github.com/bitplane/rars) and is available under the [Apache License 2.0](modules/rar/LICENSE); see its [NOTICE](modules/rar/NOTICE).

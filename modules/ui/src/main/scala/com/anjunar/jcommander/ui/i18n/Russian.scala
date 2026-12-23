@@ -321,7 +321,7 @@ object Russian extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} свободно из {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# задание|# задания|# заданий}",
     i18n"The last tab of a panel stays in its window" -> "Последняя вкладка панели остаётся в своём окне",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Имя нового архива (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Имя нового архива (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Подключение к серверу",
     i18n"Password for $user@$host" -> "Пароль для {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Парольная фраза ключа для {host}",

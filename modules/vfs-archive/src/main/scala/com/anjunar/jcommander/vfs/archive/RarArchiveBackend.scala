@@ -1,14 +1,20 @@
 package com.anjunar.jcommander.vfs.archive
 
 import java.io.InputStream
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
+import scala.collection.mutable
 
 import com.anjunar.jcommander.domain.{Cancel, EntryKind, VfsError, VfsException}
-import com.anjunar.jcommander.rar.{RarArchive, RarEntry, RarException, RarLink, RarProblem}
+import com.anjunar.jcommander.rar.{RarArchive, RarEntry, RarException, RarLink, RarProblem, RarWriter}
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 
-/** Read access to RAR 1.3 to 7 via the `rar` module, including solid and multi-volume archives. The
-  * other volumes are looked up next to the opened file.
+/** Read access to RAR 1.3 to 7 via the `rar` module, including solid and multi-volume archives, and
+  * write access to RAR 5. The other volumes are looked up next to the opened file.
+  *
+  * Unchanged entries keep their packed data when an archive is written again, so encrypted ones stay as
+  * they are; only solid archives are packed anew. What could not be written without a loss stays
+  * read-only: older formats, volumes, locked archives, and those with a recovery record or encrypted
+  * names.
   *
   * The reader writes into an `OutputStream`, so reads run it on a virtual thread behind a pipe.
   */
@@ -27,7 +33,17 @@ class RarArchiveBackend extends ArchiveBackend:
 
   override def open(file: Path)(using Cancel): ArchiveHandle =
     summon[Cancel].check()
-    new RarHandle(RarArchiveBackend.translate(RarArchive.open(file)))
+    if Files.size(file) == 0 then new EmptyHandle
+    else new RarHandle(RarArchiveBackend.translate(RarArchive.open(file, keepOpen = true)))
+
+  /** A file without content, which becomes an archive when it is written. */
+  private final class EmptyHandle extends ArchiveHandle:
+    override def items(using Cancel): Iterator[ArchiveItem] = Iterator.empty
+    override def open(item: ArchiveItem)(using Cancel): InputStream = throw VfsException(VfsError.NotFound(item.name))
+    override def canWrite: Boolean = true
+    override def rewrite(target: Path, plan: Seq[PlannedEntry])(using Cancel): Unit =
+      RarArchiveBackend.write(RarWriter.create(target), plan)()
+    override def close(): Unit = ()
 
   private final class RarHandle(archive: RarArchive) extends ArchiveHandle:
 
@@ -59,9 +75,68 @@ class RarArchiveBackend extends ArchiveBackend:
         RarArchiveBackend.translate(archive.extract(entry, out, () => cancel.check()))
       }
 
-    override def close(): Unit = ()
+    override def canWrite: Boolean = archive.canRewrite
+
+    override def rewrite(target: Path, plan: Seq[PlannedEntry])(using cancel: Cancel): Unit =
+      // Solid archives unpack fast only in their own order. Directories come first, then what is kept.
+      val ordered =
+        if !archive.isSolid then plan
+        else
+          plan.sortBy(_.content match
+            case PlannedContent.Directory      => -1
+            case PlannedContent.Original(item) => item.id
+            case PlannedContent.Spooled(_, _)  => Int.MaxValue
+          )
+      val size = plan.iterator.map(_.content).collect {
+        case PlannedContent.Original(item)   => item.size.getOrElse(0L)
+        case PlannedContent.Spooled(_, size) => size
+      }.sum
+      val directories = archive.entries.iterator.filter(_.isDirectory).map(entry => entry.name -> entry).toMap
+      val written     = mutable.HashMap.empty[Int, String]
+      RarArchiveBackend.write(RarArchiveBackend.translate(RarWriter.rewrite(target, archive, size)), ordered) { (writer, planned) =>
+        planned.content match
+          case PlannedContent.Directory =>
+            directories.get(planned.name).exists { entry =>
+              writer.copy(entry, planned.name, planned.modified, () => InputStream.nullInputStream())
+              true
+            }
+          case PlannedContent.Original(item) =>
+            val entry = archive.entries(item.id)
+            written.get(item.id) match
+              // The names of a hard link share one item.
+              case Some(name) => writer.link(entry, name, planned.name, planned.modified)
+              case None =>
+                writer.copy(entry, planned.name, planned.modified, () => open(item), () => cancel.check())
+                written(item.id) = planned.name
+            true
+          case PlannedContent.Spooled(_, _) => false
+      }
+
+    override def close(): Unit = archive.close()
 
 object RarArchiveBackend:
+  /** Writes `plan` with `writer` and completes the archive.
+    *
+    * @param original writes an entry that is taken over from an archive; `false` if it is a new one
+    */
+  private def write(writer: RarWriter, plan: Seq[PlannedEntry])(
+      original: (RarWriter, PlannedEntry) => Boolean = (_, _) => false
+  )(using cancel: Cancel): Unit =
+    try
+      translate {
+        plan.foreach { planned =>
+          cancel.check()
+          if !original(writer, planned) then
+            planned.content match
+              case PlannedContent.Directory => writer.addDirectory(planned.name, planned.modified)
+              case PlannedContent.Spooled(file, size) =>
+                writer.addFile(planned.name, planned.modified, size, () => Files.newInputStream(file), () => cancel.check())
+              case PlannedContent.Original(item) => throw VfsException(VfsError.NotFound(item.name))
+        }
+        writer.finish()
+      }
+    finally writer.close()
+
   private def translate[A](body: => A): A =
     try body
     catch

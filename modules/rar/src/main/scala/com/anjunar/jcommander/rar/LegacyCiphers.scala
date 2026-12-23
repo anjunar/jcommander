@@ -1,6 +1,6 @@
 /* Ported from rars (https://github.com/bitplane/rars), crypto/rar13.rs, crypto/rar15.rs and crypto/rar20
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 

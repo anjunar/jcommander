@@ -321,7 +321,7 @@ object Czech extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} volných z {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# úloha|# úlohy|# úloh}",
     i18n"The last tab of a panel stays in its window" -> "Poslední karta panelu zůstává ve svém okně",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Název nového archivu (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Název nového archivu (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Připojit se k serveru",
     i18n"Password for $user@$host" -> "Heslo pro {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Heslo ke klíči pro {host}",

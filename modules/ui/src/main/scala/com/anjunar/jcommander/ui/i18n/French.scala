@@ -321,7 +321,7 @@ object French extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} libres sur {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# tâche|# tâches}",
     i18n"The last tab of a panel stays in its window" -> "Le dernier onglet d’un panneau reste dans sa fenêtre",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Nom de la nouvelle archive (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Nom de la nouvelle archive (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Se connecter à un serveur",
     i18n"Password for $user@$host" -> "Mot de passe pour {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Phrase secrète de la clé pour {host}",

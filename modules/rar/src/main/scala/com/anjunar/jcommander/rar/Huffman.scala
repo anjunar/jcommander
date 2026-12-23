@@ -1,6 +1,6 @@
 /* Ported from rars (https://github.com/bitplane/rars), codec/canonical.rs
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 

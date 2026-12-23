@@ -321,7 +321,7 @@ object Japanese extends Translation:
     i18n"$free free of $total ($percent %)" -> "{total} 中 {free} 空き ({percent} %)",
     i18n"$count jobs" -> "{count} 件のジョブ",
     i18n"The last tab of a panel stays in its window" -> "パネルの最後のタブは元のウィンドウに残ります",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "新しいアーカイブの名前 (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "新しいアーカイブの名前 (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "サーバーに接続",
     i18n"Password for $user@$host" -> "{user}@{host} のパスワード",
     i18n"Passphrase of the key for $host" -> "{host} の鍵のパスフレーズ",

@@ -323,7 +323,7 @@ object German extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} frei von {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# Auftrag|# Aufträge}",
     i18n"The last tab of a panel stays in its window" -> "Der letzte Tab eines Panels bleibt in seinem Fenster",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Name des neuen Archivs (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Name des neuen Archivs (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Mit einem Server verbinden",
     i18n"Password for $user@$host" -> "Passwort für {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Passphrase des Schlüssels für {host}",

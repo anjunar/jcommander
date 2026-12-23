@@ -19,7 +19,7 @@ import com.anjunar.scalaee.cdi.inject.Instance
   * sit behind [[ArchiveBackend]]s chosen by priority; the Zip-Slip check and implied directories
   * live here, once, for all formats (§12.6).
   *
-  * Writable formats (ZIP, tar, tar.gz) buffer changes in the session and rewrite the container on
+  * Writable formats (ZIP, 7z, RAR 5, tar, tar.gz) buffer changes in the session and rewrite the container on
   * `sync()` and on `close()`; containers that are temporary copies (nested or remote) stay
   * read-only.
   */

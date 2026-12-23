@@ -9,6 +9,7 @@ import scala.util.Using
 import org.scalatest.funsuite.AnyFunSuite
 
 import com.anjunar.jcommander.domain.*
+import com.anjunar.jcommander.rar.{RarArchive, RarLink, RarWriter}
 import com.anjunar.jcommander.spi.*
 
 import ArchiveTestSupport.*
@@ -244,7 +245,92 @@ final class ArchiveWriteSpec extends AnyFunSuite:
       Using.resource(f.provider.open(f.root(zero)))(s => assert(s.list(VfsPath.Root).isEmpty))
     }
 
-  test("RAR stays read-only: there is no free way to write it"):
+  /** The entries as the `rar` module reads them. */
+  private def rarEntries(file: Path): Map[String, String] =
+    val archive = RarArchive.open(file)
+    archive.entries.map { e =>
+      val out = new java.io.ByteArrayOutputStream()
+      archive.extract(e, out)
+      e.name -> (if e.isDirectory then "<dir>" else out.toString(UTF_8))
+    }.toMap
+
+  test("RAR: the empty archive of archive.pack opens writable; renames, deletes and new files survive reopen"):
+    withTempDir { dir =>
+      val f     = fixture(dir)
+      val empty = java.util.HexFormat.of.parseHex("526172211a070100c51a3332030100001d77565103050400")
+      Seq("new.rar" -> empty, "zero.rar" -> Array.emptyByteArray).foreach { (name, start) =>
+        val file = Files.write(dir.resolve(name), start)
+        Using.resource(f.provider.open(f.root(file))) { s =>
+          assert(s.capabilities.contains(VfsCapability.Write))
+          assert(s.list(VfsPath.Root).isEmpty)
+          s.createDirectory(VfsPath.of("docs"))
+          writeText(s, "docs/a.txt", "alpha")
+          writeText(s, "top.txt", "top")
+          writeText(s, "empty.txt", "")
+        }
+        assert(rarEntries(file) == Map("docs" -> "<dir>", "docs/a.txt" -> "alpha", "top.txt" -> "top", "empty.txt" -> ""))
+        Using.resource(f.provider.open(f.root(file))) { s =>
+          s.rename(VfsPath.of("docs"), VfsPath.of("texts"))
+          s.delete(VfsPath.of("empty.txt"))
+          writeText(s, "top.txt", "top v2", WriteMode.Overwrite)
+          s.sync()
+          assert(readText(s, "texts/a.txt") == "alpha")
+          writeText(s, "texts/a.txt", "bet", WriteMode.Append)
+        }
+        assert(rarEntries(file) == Map("texts" -> "<dir>", "texts/a.txt" -> "alphabet", "top.txt" -> "top v2"))
+      }
+    }
+
+  test("RAR 5 of other tools: links are kept when a file is added, and open readers see the old content"):
+    withTempDir { dir =>
+      val f    = fixture(dir)
+      val file = rar5(
+        dir.resolve("links.rar"),
+        Seq(DirSpec("src/"), FileSpec("src/main.txt", "main")),
+        symlink = Some("sym" -> "src/main.txt"),
+        hardlink = Some("hard" -> "src/main.txt")
+      )
+      Using.resource(f.provider.open(f.root(file))) { s =>
+        assert(s.capabilities.contains(VfsCapability.Write))
+        writeText(s, "a.txt", "added")
+        Using.resource(s.read(VfsPath.of("src/main.txt"))) { reader =>
+          s.sync()
+          val buffer = java.nio.ByteBuffer.allocate(4)
+          while buffer.hasRemaining && reader.read(buffer) >= 0 do ()
+          assert(new String(buffer.array(), UTF_8) == "main")
+        }
+        assert(s.stat(VfsPath.of("sym")).kind == EntryKind.Symlink)
+        assert(readText(s, "sym") == "main")
+        assert(readText(s, "hard") == "main")
+      }
+      val entries = RarArchive.open(file).entries
+      assert(entries.count(_.link.exists { case RarLink.Hard(_) => true; case _ => false }) == 1)
+      assert(entries.exists(_.link.contains(RarLink.Symbolic("src/main.txt"))))
+      // The target of a hard link can go; its other name keeps the content.
+      Using.resource(f.provider.open(f.root(file)))(_.delete(VfsPath.of("src/main.txt")))
+      Using.resource(f.provider.open(f.root(file)))(s => assert(readText(s, "hard") == "main"))
+    }
+
+  test("Solid RAR archives are packed again as solid ones"):
+    withTempDir { dir =>
+      val f    = fixture(dir)
+      val file = dir.resolve("solid.rar")
+      Using.resource(RarWriter.create(file, Some(100))) { writer =>
+        Seq("z.txt" -> "one and two", "m/x.txt" -> "one and two and three", "a.txt" -> "two and three").foreach { (name, text) =>
+          writer.addFile(name, None, text.length, () => new java.io.ByteArrayInputStream(text.getBytes(UTF_8)))
+        }
+        writer.finish()
+      }
+      Using.resource(f.provider.open(f.root(file))) { s =>
+        s.delete(VfsPath.of("m/x.txt"))
+        writeText(s, "m/new.txt", "one and two and four")
+      }
+      assert(RarArchive.open(file).isSolid)
+      assert(rarEntries(file) ==
+        Map("m" -> "<dir>", "z.txt" -> "one and two", "a.txt" -> "two and three", "m/new.txt" -> "one and two and four"))
+    }
+
+  test("RAR 4 stays read-only"):
     withTempDir { dir =>
       val f    = fixture(dir)
       val file = rar4(dir.resolve("ro.rar"), Seq(FileSpec("a.txt", "a")))

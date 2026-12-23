@@ -321,7 +321,7 @@ object Swedish extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} ledigt av {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# jobb|# jobb}",
     i18n"The last tab of a panel stays in its window" -> "Den sista fliken i en panel stannar i sitt fönster",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Namn på det nya arkivet (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Namn på det nya arkivet (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Anslut till en server",
     i18n"Password for $user@$host" -> "Lösenord för {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Lösenfras för nyckeln till {host}",

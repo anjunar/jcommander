@@ -1,11 +1,12 @@
 /* Ported from rars (https://github.com/bitplane/rars), archive.rs, volume_extract.rs, rar13.rs, rar15_40/extract.rs and rar50/extract.rs
  * Copyright the rars authors. Licensed under the Apache License, Version 2.0; see
- * modules/rar/LICENSE. Changed: translated to Scala and reduced to reading; see modules/rar/NOTICE.
+ * modules/rar/LICENSE. Changed: translated to Scala and reduced; see modules/rar/NOTICE.
  */
 package com.anjunar.jcommander.rar
 
 import java.io.{InputStream, OutputStream}
-import java.nio.channels.{Channels, FileChannel}
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.{Path, StandardOpenOption}
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
@@ -58,16 +59,26 @@ final class RarEntry private[rar] (
 
 /** A RAR archive of any version from 1.3 to 7, opened for reading.
   *
-  * The headers are read when it is opened, and no file is kept open. Entries may be extracted from
-  * several threads at the same time.
+  * The headers are read when it is opened. Its files are opened when an entry needs them, unless
+  * `keepOpen` was asked for. Entries may be extracted from several threads at the same time.
   */
 final class RarArchive private (
     val entries: Vector[RarEntry],
     val isSolid: Boolean,
     val volumes: Vector[Path],
-    keys: Keys
-):
+    keys: Keys,
+    private[rar] val layout: Option[Layout50],
+    held: Option[FileChannel]
+) extends AutoCloseable:
   import RarArchive.*
+
+  /** Whether [[RarWriter]] can write a changed version of the archive without losing anything: only
+    * RAR 5, in one file, not locked, and without a recovery record or encrypted names.
+    */
+  def canRewrite: Boolean = layout.isDefined
+
+  /** Closes the file, if it was kept open. Running extractions fail. */
+  override def close(): Unit = held.foreach(_.close())
 
   /** A decoder that stands behind an entry of a solid archive, where the next one can go on. */
   private val parked = new AtomicReference[Decoder | Null](null)
@@ -146,9 +157,15 @@ final class RarArchive private (
     if !entry.isComplete then
       throw new RarException(RarProblem.MissingVolume, s"A volume with a part of ${entry.name} is missing")
     val cipher = entry.encryption.map(keys.cipher)
-    val packed = new FragmentsInputStream(entry.records.map(_.data))
+    val packed = new FragmentsInputStream(entry.records.map(_.data), held)
     try body(cipher.fold(packed: InputStream)(new DecryptingInputStream(packed, _)))
     finally packed.close()
+
+  /** Opens a part of the archive's file as it is. */
+  private[rar] def withBytes[A](part: Fragment)(body: InputStream => A): A =
+    val in = new FragmentsInputStream(Vector(part), held)
+    try body(in)
+    finally in.close()
 
   private def verified(entry: RarEntry, out: OutputStream, checkCancelled: () => Unit)(write: OutputStream => Unit): Unit =
     val expected = entry.last.expected
@@ -198,8 +215,10 @@ object RarArchive:
     *
     * @throws RarException if it cannot be read. An archive with encrypted names needs the password
     *                      here, others for their encrypted entries only.
+    * @param keepOpen      whether an archive that can be rewritten holds on to its file until it is
+    *                      closed, so that it can still be read when another file takes its place
     */
-  def open(path: Path, password: Option[String] = None): RarArchive =
+  def open(path: Path, password: Option[String] = None, keepOpen: Boolean = false): RarArchive =
     val keys = new Keys(password)
     val own  = Headers.read(path, keys)
     val (start, first) =
@@ -238,7 +257,12 @@ object RarArchive:
     if pending.nonEmpty then records += pending
 
     val entries = records.result().zipWithIndex.map((parts, index) => new RarEntry(index, parts, linkOf(parts, keys)))
-    new RarArchive(entries, first.solid || entries.exists(_.solid), volumes.result(), keys)
+    val solid   = first.solid || entries.exists(_.solid)
+    // Solid archives have to be packed again, which needs all of their content.
+    val layout =
+      first.layout.filter(_ => !solid || entries.forall(e => !e.isEncrypted && !e.codec.isInstanceOf[Codec.Unknown]))
+    val held = Option.when(keepOpen && layout.isDefined)(FileChannel.open(path, StandardOpenOption.READ))
+    new RarArchive(entries, solid, volumes.result(), keys, layout, held)
 
   /** Another volume of the set. A file that only has the name of one is none. */
   private def readVolume(file: Path, keys: Keys): Option[VolumeHeaders] =
@@ -252,7 +276,7 @@ object RarArchive:
       record.size <= 0 || record.size > 4096 || record.splitAfter || record.splitBefore
     then record.redirected
     else
-      val in = new FragmentsInputStream(Vector(record.data))
+      val in = new FragmentsInputStream(Vector(record.data), None)
       try Some(RarLink.Symbolic(Headers.legacyName(in.readNBytes(record.size.toInt))))
       finally in.close()
 
@@ -313,11 +337,15 @@ object RarArchive:
           java.util.Arrays.equals(value, macs.fold(actual)(_.macHash(actual)))
         case Expected.Sum16(value) => value == sum16
 
-  /** The parts of an entry's packed data as one stream. It ends early if a file does. */
-  private final class FragmentsInputStream(fragments: Vector[Fragment]) extends InputStream:
-    private var next               = 0
-    private var left               = 0L
-    private var in: InputStream | Null = null
+  /** The parts of an entry's packed data as one stream. It ends early if a file does.
+    *
+    * @param held a channel to read from instead of opening the files; it stays open
+    */
+  private final class FragmentsInputStream(fragments: Vector[Fragment], held: Option[FileChannel]) extends InputStream:
+    private var next                         = 0
+    private var left                         = 0L
+    private var at                           = 0L
+    private var channel: FileChannel | Null = null
 
     private def advance(): Boolean =
       while left == 0 && next < fragments.length do
@@ -325,9 +353,8 @@ object RarArchive:
         val fragment = fragments(next)
         next += 1
         if fragment.length > 0 then
-          val channel = FileChannel.open(fragment.file, StandardOpenOption.READ)
-          in = Channels.newInputStream(channel)
-          channel.position(fragment.start)
+          channel = held.getOrElse(FileChannel.open(fragment.file, StandardOpenOption.READ))
+          at = fragment.start
           left = fragment.length
       left > 0
 
@@ -339,13 +366,15 @@ object RarArchive:
       if length == 0 then 0
       else if !advance() then -1
       else
-        val n = in.nn.read(bytes, from, math.min(length.toLong, left).toInt)
+        val n = channel.nn.read(ByteBuffer.wrap(bytes, from, math.min(length.toLong, left).toInt), at)
         if n < 0 then
           next = fragments.length
           left = 0
-        else left -= n
+        else
+          at += n
+          left -= n
         n
 
     override def close(): Unit =
-      if in != null then in.nn.close()
-      in = null
+      if channel != null && held.isEmpty then channel.nn.close()
+      channel = null

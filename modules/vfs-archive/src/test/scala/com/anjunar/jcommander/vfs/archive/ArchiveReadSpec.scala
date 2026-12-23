@@ -180,7 +180,7 @@ final class ArchiveReadSpec extends AnyFunSuite:
         assert(readText(s, "docs/hard.txt") == "hello archive")
         val link = s.stat(VfsPath.of("link.txt"))
         assert(link.kind == EntryKind.Symlink && link.linkTarget.contains("readme.txt"))
-        assert(!s.capabilities.contains(VfsCapability.Write))
+        assert(s.capabilities.contains(VfsCapability.Write))
       }
     }
 

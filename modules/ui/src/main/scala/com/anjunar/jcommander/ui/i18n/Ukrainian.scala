@@ -321,7 +321,7 @@ object Ukrainian extends Translation:
     i18n"$free free of $total ($percent %)" -> "{free} вільно з {total} ({percent} %)",
     i18n"$count jobs" -> "{count|# завдання|# завдання|# завдань}",
     i18n"The last tab of a panel stays in its window" -> "Остання вкладка панелі залишається у своєму вікні",
-    i18n"Name of the new archive (.zip, .7z, .tar, .tar.gz)" -> "Назва нового архіву (.zip, .7z, .tar, .tar.gz)",
+    i18n"Name of the new archive (.zip, .7z, .rar, .tar, .tar.gz)" -> "Назва нового архіву (.zip, .7z, .rar, .tar, .tar.gz)",
     i18n"Connect to a server" -> "Підключення до сервера",
     i18n"Password for $user@$host" -> "Пароль для {user}@{host}",
     i18n"Passphrase of the key for $host" -> "Парольна фраза ключа для {host}",
