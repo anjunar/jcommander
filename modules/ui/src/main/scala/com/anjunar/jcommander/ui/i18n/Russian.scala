@@ -230,6 +230,8 @@ object Russian extends Translation:
     i18n"Resume" -> "Продолжить",
     i18n"Cancel active jobs and quit?" -> "Отменить выполняемые задания и выйти?",
     i18n"$percent % · $done of $total entries" -> "{percent} % · {done} из {total|# элемента|# элементов|# элементов}",
+    i18n"$percent % · $done of $total entries checked" -> "{percent} % · проверено {done} из {total|# элемента|# элементов|# элементов}",
+    i18n"Moving to the trash …" -> "Перемещение в корзину…",
     i18n"$time left" -> "осталось {time}",
     i18n"skipped $count" -> "пропущено: {count}",
     i18n"$count entries to $target" -> "{count|# элемент|# элемента|# элементов} → {target}",

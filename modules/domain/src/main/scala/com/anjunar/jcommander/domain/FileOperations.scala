@@ -75,11 +75,20 @@ enum OperationQuestion:
 /** What the scan before an operation has found so far; links count as files. */
 final case class OperationCount(files: Long = 0L, folders: Long = 0L, bytes: Long = 0L)
 
+/** Where a trash stands with one entry of a request: Windows looks at everything in a folder first, then moves it
+  * in one step that reports nothing and cannot be stopped.
+  */
+enum TrashProgress:
+  case Checking(entries: Long)
+  case Moving
+
+/** `trash` is set while a trash works on `current`; `itemsDone` then includes the entries it has checked. */
 final case class OperationProgress(
     totalItems: Long = 0L,
     totalBytes: Long = 0L,
     itemsDone: Long = 0L,
     bytesDone: Long = 0L,
     skipped: Long = 0L,
-    current: Option[Location] = None
+    current: Option[Location] = None,
+    trash: Option[TrashProgress] = None
 )

@@ -64,6 +64,7 @@ object English extends Translation:
     i18n"$blocks differences: $changed changed, $deleted removed, $inserted added lines" ->
       "{blocks|# difference|# differences}: {changed} changed, {deleted} removed, {inserted} added lines",
     i18n"$percent % · $done of $total entries" -> "{percent} % · {done} of {total|# entry|# entries}",
+    i18n"$percent % · $done of $total entries checked" -> "{percent} % · {done} of {total|# entry|# entries} checked",
     i18n"Hashing $done of $total files …" -> "Hashing {done} of {total|# file|# files} …",
     i18n"All $count files are intact" -> "{count|The file is|All # files are} intact",
     i18n"$count files hashed, $failed could not be read" -> "{count|# file|# files} hashed, {failed} could not be read",

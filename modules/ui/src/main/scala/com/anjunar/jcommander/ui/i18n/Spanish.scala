@@ -230,6 +230,8 @@ object Spanish extends Translation:
     i18n"Resume" -> "Reanudar",
     i18n"Cancel active jobs and quit?" -> "¿Cancelar las tareas activas y salir?",
     i18n"$percent % · $done of $total entries" -> "{percent} % · {done} de {total|# entrada|# entradas}",
+    i18n"$percent % · $done of $total entries checked" -> "{percent} % · {done} de {total|# entrada comprobada|# entradas comprobadas}",
+    i18n"Moving to the trash …" -> "Moviendo a la papelera…",
     i18n"$time left" -> "quedan {time}",
     i18n"skipped $count" -> "{count|# omitida|# omitidas}",
     i18n"$count entries to $target" -> "{count|# entrada|# entradas} a {target}",

@@ -391,7 +391,7 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
             val local = provider.localPath(location.path)
               .getOrElse(throw VfsException(VfsError.Unsupported("trash")))
             at = Instant.now()
-            trash.moveToTrash(local, reportShare(tree))
+            trash.moveToTrash(local, reportTrash(tree))
           }
         }.isDefined
       then
@@ -400,11 +400,14 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         completed(location, tree.items, tree.bytes)
       else skipped(location, tree.items)
 
-    private def reportShare(tree: Tree)(share: Double): Unit =
+    private def reportTrash(tree: Tree)(step: TrashProgress): Unit =
+      val checked = step match
+        case TrashProgress.Checking(entries) => entries.min(tree.items)
+        case TrashProgress.Moving            => tree.items
       emit(OperationEvent.Progress(progress.copy(
-        itemsDone = progress.itemsDone + (tree.items * share).toLong,
-        bytesDone = progress.bytesDone + (tree.bytes * share).toLong,
-        current = Some(tree.location)
+        itemsDone = progress.itemsDone + checked,
+        current = Some(tree.location),
+        trash = Some(step)
       )))
 
     /** Takes `location` back out of the trash: the newest entry of it trashed at `since` or later. */

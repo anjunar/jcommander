@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import scala.util.control.NonFatal
 
-import com.anjunar.jcommander.domain.{Cancel, VfsError, VfsException}
+import com.anjunar.jcommander.domain.{Cancel, TrashProgress, VfsError, VfsException}
 import com.anjunar.jcommander.spi.*
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
 
@@ -22,7 +22,7 @@ class ShellTrashService(library: WindowsLibrary) extends TrashService:
   override def moveToTrash(path: Path): Unit =
     library.shellOperation(ShellKind.Trash, Vector(path), None)
 
-  override def moveToTrash(path: Path, progress: Double => Unit)(using Cancel): Unit =
+  override def moveToTrash(path: Path, progress: TrashProgress => Unit)(using Cancel): Unit =
     library.shellOperation(ShellKind.Trash, Vector(path), None, progress)
 
   override def restorable: Boolean = true

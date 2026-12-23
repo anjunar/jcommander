@@ -230,6 +230,8 @@ object Czech extends Translation:
     i18n"Resume" -> "Pokračovat",
     i18n"Cancel active jobs and quit?" -> "Zrušit běžící úlohy a ukončit?",
     i18n"$percent % · $done of $total entries" -> "{percent} % · {done} z {total|# položky|# položek|# položek}",
+    i18n"$percent % · $done of $total entries checked" -> "{percent} % · zkontrolováno {done} z {total|# položky|# položek|# položek}",
+    i18n"Moving to the trash …" -> "Přesouvá se do koše…",
     i18n"$time left" -> "zbývá {time}",
     i18n"skipped $count" -> "přeskočeno: {count}",
     i18n"$count entries to $target" -> "{count|# položka|# položky|# položek} do {target}",

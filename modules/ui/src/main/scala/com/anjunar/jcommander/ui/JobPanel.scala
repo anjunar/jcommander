@@ -8,7 +8,7 @@ import javafx.geometry.Pos
 import javafx.scene.layout.Priority
 
 import com.anjunar.jcommander.core.{JobManager, JobState, OperationJob, SearchJob}
-import com.anjunar.jcommander.domain.{Message, OperationCount, OperationProgress, OperationRequest}
+import com.anjunar.jcommander.domain.{Message, OperationCount, OperationProgress, OperationRequest, TrashProgress}
 import com.anjunar.jcommander.presentation.RowFormatting
 import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
 import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
@@ -114,7 +114,8 @@ private object JobPanel:
         val locale          = Languages.javaLocale(language.locale())
         val base            = metricsText(job.request, status, job.counted(), value, locale)(_.text())
         val (done, total)   = measure(job.request, value)
-        meter.remaining(done, total, status == JobState.Running) match
+        // How long the trash takes for its last step cannot be told.
+        meter.remaining(done, total, status == JobState.Running && value.trash.isEmpty) match
           case Some(seconds) =>
             val time = Texts.duration(seconds).text()
             s"$base · ${i18n"$time left".text()}"
@@ -254,7 +255,9 @@ private object JobPanel:
   def meterValue(request: OperationRequest, state: JobState, value: OperationProgress): Double =
     val working = state == JobState.Scanning || state == JobState.Running
     val ratio   = fraction(request, value)
-    if ratio >= 0.0 then ratio
+    // The last step of a trash has no progress of its own.
+    if working && ratio >= 1.0 && value.trash.contains(TrashProgress.Moving) then -1.0
+    else if ratio >= 0.0 then ratio
     else if working then -1.0
     else if state == JobState.Finished then 1.0
     else 0.0
@@ -280,6 +283,8 @@ private object JobPanel:
       val percent = if ratio >= 1.0 then 100 else math.min(99, math.round(ratio * 100).toInt)
       val done    = value.itemsDone + value.skipped
       val total   = value.totalItems
+      if value.trash.contains(TrashProgress.Moving) && state.active then return resolve(i18n"Moving to the trash …")
+      if value.trash.isDefined then return resolve(i18n"$percent % · $done of $total entries checked")
       val text    = resolve(i18n"$percent % · $done of $total entries")
       if value.totalBytes > 0L then s"$text · ${bytes(value.bytesDone)} / ${bytes(value.totalBytes)}" else text
 

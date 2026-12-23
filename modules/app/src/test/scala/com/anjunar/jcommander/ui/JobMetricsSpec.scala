@@ -5,7 +5,7 @@ import java.util.Locale
 import org.scalatest.funsuite.AnyFunSuite
 
 import com.anjunar.jcommander.core.JobState
-import com.anjunar.jcommander.domain.{Location, OperationCount, OperationProgress, OperationRequest}
+import com.anjunar.jcommander.domain.{Location, OperationCount, OperationProgress, OperationRequest, TrashProgress}
 import com.anjunar.jcommander.ui.i18n.Languages
 import com.anjunar.jcommander.ui.i18n.RuntimeTexts.resolveNow
 import com.anjunar.scalaee.ui.i18n.I18nRuntime
@@ -48,6 +48,17 @@ final class JobMetricsSpec extends AnyFunSuite:
     }
     val half = OperationProgress(totalItems = 4L, itemsDone = 2L)
     assert(JobPanel.meterValue(delete, JobState.Cancelled, half) == 0.5)
+
+  test("the trash shows the entries it checks, then that it moves them"):
+    val trash    = OperationRequest.Remove(Vector(folder / "a"), trash = true)
+    val checking = OperationProgress(200L, 1000L, itemsDone = 50L, trash = Some(TrashProgress.Checking(50L)))
+    assert(text(trash, JobState.Running, value = checking) == "25 % · 50 von 200 Einträgen geprüft")
+    assert(JobPanel.meterValue(trash, JobState.Running, checking) == 0.25)
+    val moving = checking.copy(itemsDone = 200L, trash = Some(TrashProgress.Moving))
+    assert(text(trash, JobState.Running, value = moving) == "Wird in den Papierkorb verschoben …")
+    assert(JobPanel.meterValue(trash, JobState.Running, moving) == -1.0)
+    // With more to come, the meter keeps its place.
+    assert(JobPanel.meterValue(trash, JobState.Running, moving.copy(itemsDone = 100L)) == 0.5)
 
   test("skipped entries count as done, and 100 % only shows when nothing is left"):
     val value = OperationProgress(totalItems = 1000L, itemsDone = 990L, skipped = 9L)

@@ -282,7 +282,7 @@ final class FileOperationsSpec extends AnyFunSuite:
       assert(deleteJob.progress.get.itemsDone <= 5L)
     }
 
-  test("a trash that tells its share moves the progress of a folder, and a cancellation reaches it"):
+  test("a trash that tells how far it is moves the progress of a folder, and a cancellation reaches it"):
     withFiles { (base, _) =>
       val folder = Files.createDirectory(base.resolve("folder"))
       (1 to 9).foreach(i => Files.writeString(folder.resolve(s"$i.txt"), "1234567890"))
@@ -295,18 +295,19 @@ final class FileOperationsSpec extends AnyFunSuite:
       val trash = new TrashService:
         override def supported: Boolean = true
         override def moveToTrash(path: Path): Unit = fail("The trash was not asked for its progress")
-        override def moveToTrash(path: Path, progress: Double => Unit)(using cancel: Cancel): Unit =
-          progress(0.5)
+        override def moveToTrash(path: Path, progress: TrashProgress => Unit)(using cancel: Cancel): Unit =
+          progress(TrashProgress.Checking(5L))
+          progress(TrashProgress.Moving)
           cancel.check()
       val engine = new StreamOperationEngine(mounts, trash)
       val request = OperationRequest.Remove(Vector(loc(folder)), trash = true)
 
-      val seen = Vector.newBuilder[(Long, Long)]
+      val seen = Vector.newBuilder[(Long, Option[TrashProgress])]
       engine.run(request, {
-        case OperationEvent.Progress(value) => seen += value.itemsDone -> value.bytesDone
+        case OperationEvent.Progress(value) => seen += value.itemsDone -> value.trash
         case _                              => ()
       }, control)
-      assert(seen.result() == Vector(5L -> 45L, 10L -> 90L))
+      assert(seen.result() == Vector(5L -> Some(TrashProgress.Checking(5L)), 10L -> Some(TrashProgress.Moving), 10L -> None))
 
       val stopped = intercept[VfsException] {
         engine.run(request, {

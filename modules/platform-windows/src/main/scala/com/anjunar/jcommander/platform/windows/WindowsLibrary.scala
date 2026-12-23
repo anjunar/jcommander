@@ -11,7 +11,7 @@ import scala.jdk.OptionConverters.*
 import scala.util.Using
 import scala.util.control.NonFatal
 
-import com.anjunar.jcommander.domain.{Cancel, Location, VfsError, VfsException, VolumeKind}
+import com.anjunar.jcommander.domain.{Cancel, Location, TrashProgress, VfsError, VfsException, VolumeKind}
 import com.anjunar.jcommander.spi.{Availability, IconImage, OperationControl, Os, Pty, VolumeInfo}
 import com.anjunar.scalaee.annotation.PreDestroy
 import com.anjunar.scalaee.cdi.context.ApplicationScoped
@@ -36,9 +36,9 @@ trait WindowsLibrary:
   def discardCopy(staged: Path): Unit
 
   /** IFileOperation of [[ShellKind]] on a library-owned STA thread; blocks until it ends, an
-    * interrupt or `cancel` stops it at the next item. `progress` gets the share done (0 to 1).
+    * interrupt or `cancel` stops it at the next item. `progress` tells how far a [[ShellKind.Trash]] is.
     */
-  def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: Double => Unit = _ => ())(
+  def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: TrashProgress => Unit = _ => ())(
       using cancel: Cancel = Cancel.Uncancelled
   ): Unit
   def openDefault(path: Path): Unit
@@ -105,7 +105,7 @@ class DefaultWindowsLibrary extends WindowsLibrary:
   override def discardCopy(staged: Path): Unit =
     onPlatform(_.discardCopy(staged))
 
-  override def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: Double => Unit)(
+  override def shellOperation(kind: Int, items: Seq[Path], target: Option[String], progress: TrashProgress => Unit)(
       using cancel: Cancel
   ): Unit =
     if items.nonEmpty then
@@ -288,7 +288,7 @@ private[windows] final class WindowsBindings(arena: Arena, handles: Map[WindowsF
       kind: Int,
       items: Seq[Path],
       target: Option[String],
-      progress: Double => Unit,
+      progress: TrashProgress => Unit,
       cancel: Cancel,
       stop: AtomicBoolean
   ): Unit =
@@ -301,20 +301,22 @@ private[windows] final class WindowsBindings(arena: Arena, handles: Map[WindowsF
       val handle = result.get(ADDRESS, 0)
       val done = local.allocate(JAVA_INT)
       val status = local.allocate(JAVA_INT)
-      val completed = local.allocate(JAVA_INT)
-      val total = local.allocate(JAVA_INT)
+      val entries = local.allocate(JAVA_INT)
+      val moving = local.allocate(JAVA_INT)
       done.set(JAVA_INT, 0, 0)
-      var share = 0.0
+      var last = Option.empty[TrashProgress]
       try
         while done.get(JAVA_INT, 0) == 0 do
           val halt = if stop.get() || cancel.isCancelled || Thread.currentThread().isInterrupted then 1 else 0
           check(invoke(ShellOpPoll, handle, Int.box(100), Int.box(halt), done, status), operation, subject)
-          check(invoke(ShellOpProgress, handle, completed, total), operation, subject)
-          val all = Integer.toUnsignedLong(total.get(JAVA_INT, 0))
-          val now = if all == 0L then 0.0 else Integer.toUnsignedLong(completed.get(JAVA_INT, 0)).toDouble / all
-          if now > share then
-            share = now.min(1.0)
-            progress(share)
+          if kind == ShellKind.Trash && done.get(JAVA_INT, 0) == 0 then
+            check(invoke(ShellOpProgress, handle, entries, moving), operation, subject)
+            val now =
+              if moving.get(JAVA_INT, 0) != 0 then TrashProgress.Moving
+              else TrashProgress.Checking(Integer.toUnsignedLong(entries.get(JAVA_INT, 0)))
+            if !last.contains(now) then
+              last = Some(now)
+              progress(now)
         check(status.get(JAVA_INT, 0), operation, subject)
       finally handles(ShellOpClose).invokeWithArguments(handle)
     }

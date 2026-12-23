@@ -3,7 +3,7 @@ package com.anjunar.jcommander.spi
 import java.nio.file.Path
 import java.time.Instant
 
-import com.anjunar.jcommander.domain.{Cancel, Location, Message, OperationAction, OperationDecision, OperationQuestion, VolumeKind}
+import com.anjunar.jcommander.domain.{Cancel, Location, Message, OperationAction, OperationDecision, OperationQuestion, TrashProgress, VolumeKind}
 import com.anjunar.scalaee.reflection.annotation.reflect
 
 /** Abstraction over the single UI/Property-Graph thread (§3, §12.3). Enables deterministic
@@ -77,10 +77,10 @@ trait TrashService extends PlatformBackend:
   def supported: Boolean
   def moveToTrash(path: Path): Unit
 
-  /** Like [[moveToTrash]], for a trash that looks at every entry of a folder: `progress` gets the share done (0 to 1),
-    * and a cancellation stops it on the way.
+  /** Like [[moveToTrash]], for a trash that takes its time with a folder: it tells `progress` how far it is, and a
+    * cancellation stops it while it checks the entries.
     */
-  def moveToTrash(path: Path, progress: Double => Unit)(using Cancel): Unit = moveToTrash(path)
+  def moveToTrash(path: Path, progress: TrashProgress => Unit)(using Cancel): Unit = moveToTrash(path)
 
   /** Whether [[restore]] can take entries back out of this trash. */
   def restorable: Boolean = false

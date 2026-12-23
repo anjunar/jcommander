@@ -230,6 +230,8 @@ object ChineseSimplified extends Translation:
     i18n"Resume" -> "继续",
     i18n"Cancel active jobs and quit?" -> "取消正在进行的任务并退出？",
     i18n"$percent % · $done of $total entries" -> "{percent}% · {done} / {total} 个项目",
+    i18n"$percent % · $done of $total entries checked" -> "{percent}% · 已检查 {done} / {total} 个项目",
+    i18n"Moving to the trash …" -> "正在移到回收站…",
     i18n"$time left" -> "剩余 {time}",
     i18n"skipped $count" -> "已跳过 {count} 个",
     i18n"$count entries to $target" -> "{count} 个项目 → {target}",

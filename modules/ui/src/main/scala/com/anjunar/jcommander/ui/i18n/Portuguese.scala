@@ -230,6 +230,8 @@ object Portuguese extends Translation:
     i18n"Resume" -> "Retomar",
     i18n"Cancel active jobs and quit?" -> "Cancelar as tarefas ativas e sair?",
     i18n"$percent % · $done of $total entries" -> "{percent}% · {done} de {total|# item|# itens}",
+    i18n"$percent % · $done of $total entries checked" -> "{percent}% · {done} de {total|# item verificado|# itens verificados}",
+    i18n"Moving to the trash …" -> "Movendo para a lixeira…",
     i18n"$time left" -> "faltam {time}",
     i18n"skipped $count" -> "{count|# ignorado|# ignorados}",
     i18n"$count entries to $target" -> "{count|# item|# itens} para {target}",

@@ -15,8 +15,8 @@ struct jcn_shell_op {
     std::mutex lock;
     std::condition_variable changed;
     std::atomic<bool> cancelled{false};
-    // Total in the high half, completed in the low one, so a reader never mixes two reports.
-    std::atomic<uint64_t> progress{0};
+    std::atomic<uint32_t> entries{0};
+    std::atomic<bool> moving{false};
     bool done = false;
     uint32_t status = ERROR_SUCCESS;
     std::thread worker;
@@ -29,7 +29,7 @@ using namespace jcn;
 // and Unadvise is called, so the reference count never frees it.
 class ProgressSink final : public IFileOperationProgressSink {
 public:
-    explicit ProgressSink(jcn_shell_op& state) noexcept : cancelled_(state.cancelled), progress_(state.progress) {}
+    explicit ProgressSink(jcn_shell_op& state) noexcept : state_(state) {}
 
     HRESULT failure() const noexcept { return failure_; }
 
@@ -60,14 +60,19 @@ public:
     IFACEMETHODIMP PostCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT result, IShellItem*) override {
         return record(result);
     }
-    IFACEMETHODIMP PreDeleteItem(DWORD, IShellItem*) override { return proceed(); }
+    IFACEMETHODIMP PreDeleteItem(DWORD, IShellItem*) override {
+        state_.moving = true;
+        return proceed();
+    }
     IFACEMETHODIMP PostDeleteItem(DWORD, IShellItem*, HRESULT result, IShellItem*) override { return record(result); }
     IFACEMETHODIMP PreNewItem(DWORD, IShellItem*, LPCWSTR) override { return proceed(); }
     IFACEMETHODIMP PostNewItem(DWORD, IShellItem*, LPCWSTR, LPCWSTR, DWORD, HRESULT result, IShellItem*) override {
         return record(result);
     }
-    IFACEMETHODIMP UpdateProgress(UINT total, UINT completed) override {
-        progress_ = (static_cast<uint64_t>(total) << 32) | completed;
+    // Comes once for every entry found, with a total of 0 until the search is over. The totals themselves are of
+    // no use: a folder goes from 0 to all of them in one step.
+    IFACEMETHODIMP UpdateProgress(UINT, UINT) override {
+        if (!state_.moving) ++state_.entries;
         return proceed();
     }
     IFACEMETHODIMP ResetTimer() override { return S_OK; }
@@ -76,15 +81,14 @@ public:
 
 private:
     HRESULT proceed() const noexcept {
-        return cancelled_.load() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
+        return state_.cancelled.load() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
     }
     HRESULT record(HRESULT result) noexcept {
         if (FAILED(result) && SUCCEEDED(failure_)) failure_ = result;
         return proceed();
     }
 
-    const std::atomic<bool>& cancelled_;
-    std::atomic<uint64_t>& progress_;
+    jcn_shell_op& state_;
     std::atomic<ULONG> references_{1};
     HRESULT failure_ = S_OK;
 };
@@ -397,11 +401,10 @@ uint32_t jcn_shell_op_poll(jcn_shell_op* op, uint32_t timeout_ms, uint32_t cance
     return ERROR_SUCCESS;
 }
 
-uint32_t jcn_shell_op_progress(jcn_shell_op* op, uint32_t* completed, uint32_t* total) {
-    if (!op || !completed || !total) return ERROR_INVALID_PARAMETER;
-    const uint64_t progress = op->progress.load();
-    *completed = static_cast<uint32_t>(progress);
-    *total = static_cast<uint32_t>(progress >> 32);
+uint32_t jcn_shell_op_progress(jcn_shell_op* op, uint32_t* entries, uint32_t* moving) {
+    if (!op || !entries || !moving) return ERROR_INVALID_PARAMETER;
+    *entries = op->entries.load();
+    *moving = op->moving.load() ? 1u : 0u;
     return ERROR_SUCCESS;
 }
 

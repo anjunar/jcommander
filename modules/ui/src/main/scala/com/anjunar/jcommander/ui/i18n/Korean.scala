@@ -230,6 +230,8 @@ object Korean extends Translation:
     i18n"Resume" -> "다시 시작",
     i18n"Cancel active jobs and quit?" -> "진행 중인 작업을 취소하고 종료할까요?",
     i18n"$percent % · $done of $total entries" -> "{percent}% · {done} / {total}개 항목",
+    i18n"$percent % · $done of $total entries checked" -> "{percent}% · {done} / {total}개 항목 확인됨",
+    i18n"Moving to the trash …" -> "휴지통으로 이동 중…",
     i18n"$time left" -> "{time} 남음",
     i18n"skipped $count" -> "{count}개 건너뜀",
     i18n"$count entries to $target" -> "{count}개 항목 → {target}",
