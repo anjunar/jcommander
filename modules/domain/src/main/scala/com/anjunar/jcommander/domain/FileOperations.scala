@@ -72,6 +72,9 @@ enum OperationQuestion:
       replacement ++ Vector(OperationAction.Rename, OperationAction.Skip, OperationAction.Abort)
     case Failure(_, _) => Vector(OperationAction.Retry, OperationAction.Skip, OperationAction.Abort)
 
+/** What the scan before an operation has found so far; links count as files. */
+final case class OperationCount(files: Long = 0L, folders: Long = 0L, bytes: Long = 0L)
+
 final case class OperationProgress(
     totalItems: Long = 0L,
     totalBytes: Long = 0L,

@@ -229,7 +229,7 @@ object Turkish extends Translation:
     i18n"Pause" -> "Duraklat",
     i18n"Resume" -> "Sürdür",
     i18n"Cancel active jobs and quit?" -> "Etkin işler iptal edilip çıkılsın mı?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · %{percent}",
+    i18n"$percent % · $done of $total entries" -> "%{percent} · {done} / {total} öğe",
     i18n"$time left" -> "{time} kaldı",
     i18n"skipped $count" -> "{count} atlandı",
     i18n"$count entries to $target" -> "{count} öğe → {target}",

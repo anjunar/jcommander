@@ -98,6 +98,11 @@ trait VfsSession extends AutoCloseable:
 
   def operationEntry(path: VfsPath)(using Cancel): Entry = stat(path)
 
+  /** The entries of a folder as `operationEntry` describes them, for scanning whole trees: a provider answers
+    * from the listing instead of looking at every entry again.
+    */
+  def operationEntries(dir: VfsPath)(using Cancel): Vector[Entry] = list(dir).flatten.toVector
+
   def readForCopy(path: VfsPath)(using Cancel): ReadChannel = read(path)
 
   def preserveCopyMetadata(path: VfsPath, source: Entry)(using Cancel): Unit = ()

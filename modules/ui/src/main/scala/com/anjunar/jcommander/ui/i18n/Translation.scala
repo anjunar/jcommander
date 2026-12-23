@@ -26,7 +26,7 @@ object English extends Translation:
   private val bytes, columns, count, encoding, files, folders, hits, language, lines, nodes, rows, sep, target = ()
   private val differences = ()
   private val blocks, changed, deleted, inserted = ()
-  private val done, total, failed, algorithm = ()
+  private val done, total, failed, algorithm, percent = ()
 
   override val entries: Seq[(RuntimeMessage, String)] = Seq(
     i18n"Loading… $count entries so far" -> "Loading… {count|# entry|# entries} so far",
@@ -63,6 +63,7 @@ object English extends Translation:
     i18n"$count entries back from the trash" -> "{count|# entry|# entries} back from the trash",
     i18n"$blocks differences: $changed changed, $deleted removed, $inserted added lines" ->
       "{blocks|# difference|# differences}: {changed} changed, {deleted} removed, {inserted} added lines",
+    i18n"$percent % · $done of $total entries" -> "{percent} % · {done} of {total|# entry|# entries}",
     i18n"Hashing $done of $total files …" -> "Hashing {done} of {total|# file|# files} …",
     i18n"All $count files are intact" -> "{count|The file is|All # files are} intact",
     i18n"$count files hashed, $failed could not be read" -> "{count|# file|# files} hashed, {failed} could not be read",

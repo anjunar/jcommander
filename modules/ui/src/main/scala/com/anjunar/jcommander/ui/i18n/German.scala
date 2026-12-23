@@ -226,7 +226,7 @@ object German extends Translation:
     i18n"Pause" -> "Pausieren",
     i18n"Resume" -> "Fortsetzen",
     i18n"Cancel active jobs and quit?" -> "Laufende Aufträge abbrechen und beenden?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent} %",
+    i18n"$percent % · $done of $total entries" -> "{percent} % · {done} von {total|# Eintrag|# Einträgen}",
     i18n"$time left" -> "noch {time}",
     i18n"skipped $count" -> "{count} übersprungen",
     i18n"$count entries to $target" -> "{count|# Eintrag|# Einträge} nach {target}",

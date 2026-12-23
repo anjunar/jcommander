@@ -229,7 +229,7 @@ object French extends Translation:
     i18n"Pause" -> "Pause",
     i18n"Resume" -> "Reprendre",
     i18n"Cancel active jobs and quit?" -> "Annuler les tâches en cours et quitter ?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent} %",
+    i18n"$percent % · $done of $total entries" -> "{percent} % · {done} sur {total|# entrée|# entrées}",
     i18n"$time left" -> "{time} restant",
     i18n"skipped $count" -> "{count|# ignorée|# ignorées}",
     i18n"$count entries to $target" -> "{count|# entrée|# entrées} vers {target}",

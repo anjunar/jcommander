@@ -6,6 +6,10 @@ import com.anjunar.jcommander.domain.*
 import com.anjunar.scalaee.reflection.annotation.reflect
 
 enum OperationEvent:
+  /** The scan goes on: what it has found so far. */
+  case Scanning(count: OperationCount)
+
+  /** The scan is over: the totals of the operation. */
   case Scanned(items: Long, bytes: Long)
   case Progress(value: OperationProgress)
   case Changed(event: VfsChanged)

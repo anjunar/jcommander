@@ -305,6 +305,61 @@ class LocalVfsProvider extends VfsProvider:
         else entry
       }
 
+    /** One directory read for all entries. `Files.walkFileTree` hands out the attributes Windows delivers with the
+      * directory; asking for them per file opens every file, which takes minutes in large trees.
+      */
+    override def operationEntries(dir: VfsPath)(using Cancel): Vector[Entry] =
+      summon[Cancel].check()
+      val nio = toNioPath(dir).toAbsolutePath.normalize()
+      mapIoError(nio.toString) {
+        // What checkedOperationPath asks for each entry, once for the folder that holds them all.
+        val real = nio.toRealPath()
+        if real != nio.toRealPath(NOFOLLOW_LINKS) then
+          throw VfsException(VfsError.Unsupported("operation through a directory link"))
+        val found = Vector.newBuilder[Entry]
+        Files.walkFileTree(nio, java.util.Set.of(), 1, new SimpleFileVisitor[Path]:
+          override def visitFile(child: Path, attributes: BasicFileAttributes): FileVisitResult =
+            summon[Cancel].check()
+            if child == nio then throw new NotDirectoryException(nio.toString)
+            try found += operationChild(child, attributes, real)
+            catch case _: NoSuchFileException | _: AccessDeniedException => ()
+            FileVisitResult.CONTINUE
+
+          override def visitFileFailed(child: Path, error: IOException): FileVisitResult = error match
+            case _: NoSuchFileException | _: AccessDeniedException if child != nio => FileVisitResult.CONTINUE
+            case _                                                                 => throw error
+        )
+        found.result()
+      }
+
+    private def operationChild(child: Path, attributes: BasicFileAttributes, realParent: Path): Entry =
+      val entry = attributes match
+        case dos: DosFileAttributes if dos.isDirectory || dos.isRegularFile => dosEntry(child, dos)
+        case _                                                              => inspectEntry(child)
+      // A junction looks like a folder. If this cannot be told here, listing it fails and asks.
+      val redirects = entry.kind == EntryKind.Directory &&
+        (try child.toRealPath() != realParent.resolve(child.getFileName)
+        catch case _: IOException => false)
+      if redirects then entry.copy(kind = EntryKind.Symlink, attributes = entry.attributes.copy(directoryTarget = true))
+      else entry
+
+    /** The entry of a file or folder, from attributes already read. */
+    private def dosEntry(path: Path, dos: DosFileAttributes): Entry =
+      val name = path.getFileName.toString
+      val kind = if dos.isDirectory then EntryKind.Directory else EntryKind.File
+      Entry(
+        name = name,
+        kind = kind,
+        size = Option.when(kind != EntryKind.Directory)(dos.size()),
+        modified = Option(dos.lastModifiedTime()).map(_.toInstant),
+        attributes = EntryAttributes(
+          hidden = dos.isHidden || name.startsWith("."),
+          readOnly = dos.isReadOnly,
+          system = dos.isSystem,
+          archive = dos.isArchive
+        )
+      )
+
     override def tryMove(from: VfsPath, to: VfsPath)(using Cancel): Boolean =
       val src = checkedOperationPath(from)
       val dst = checkedOperationPath(to)

@@ -1,5 +1,12 @@
 # Handover: `JCommander`
 
+## Laufende Arbeit: Zählen und Fortschritt der Aufträge · Stand 2026-12-23
+
+- **Anzeige:** `OperationEvent.Scanning(OperationCount)` meldet während des Zählens Dateien, Ordner und Bytes, `OperationJob.counted` hält sie. Danach zeigt `JobPanel.metricsText` Prozent, Einträge und Bytes. Löschen misst nach Einträgen statt nach Bytes.
+- **Abbrechen:** Ein beim Zählen abgebrochener Auftrag hat keine Gesamtzahl, deshalb lief sein Balken endlos weiter. `JobPanel.meterValue` hält ihn an. Gelöscht wird nach dem Abbrechen nichts mehr (Test in `FileOperationsSpec`). Ausnahme: Der Papierkorb nimmt jeden ausgewählten Eintrag in einem Schritt, der sich nicht unterbrechen lässt.
+- **Tempo:** Das Zählen fragte jeden Eintrag einzeln ab (`operationEntry`, unter Windows mehrere Dateizugriffe je Datei). `VfsSession.operationEntries` liest den Ordner einmal; lokal kommen die Attribute unter Windows aus dem Verzeichnis selbst (`Files.walkFileTree`). Nur Ordner werden weiter einzeln auf Junctions geprüft.
+- **Offen:** Tempo und Junctions unter Windows prüfen.
+
 ## Laufende Arbeit: RAR lesen und schreiben (Port von rars) · Stand 2026-12-23
 
 - Neues Modul `modules/rar` (`jcommander-rar`): ein Port von [rars](https://github.com/bitplane/rars) (Rust, Stand `d80044b`) nach Scala, nur Stdlib. Liest RAR 1.3 bis 7: gepackt, solide, mehrteilig, verschlüsselt, selbstentpackend. `junrar` ist entfernt.

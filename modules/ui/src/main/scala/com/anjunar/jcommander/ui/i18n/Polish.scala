@@ -229,7 +229,7 @@ object Polish extends Translation:
     i18n"Pause" -> "Wstrzymaj",
     i18n"Resume" -> "Wznów",
     i18n"Cancel active jobs and quit?" -> "Anulować aktywne zadania i zakończyć?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent}%",
+    i18n"$percent % · $done of $total entries" -> "{percent}% · {done} z {total|# elementu|# elementów|# elementów}",
     i18n"$time left" -> "pozostało {time}",
     i18n"skipped $count" -> "pominięte: {count}",
     i18n"$count entries to $target" -> "{count|# element|# elementy|# elementów} do {target}",

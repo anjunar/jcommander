@@ -442,6 +442,7 @@ trait OperationEngine:
   def run(request: OperationRequest, events: OperationEvent => Unit, control: OperationControl): Unit
 
 enum OperationEvent:
+  case Scanning(count: OperationCount)
   case Scanned(items: Long, bytes: Long)
   case Progress(itemsDone: Long, bytesDone: Long, current: Location, currentDone: Long, currentTotal: Long)
   case Changed(location: Location, change: Change)         // speist den Änderungsbus (§6.5)
@@ -490,7 +491,7 @@ sequenceDiagram
     C->>O: submit(request)
     O->>J: Engine wählen, Job anlegen
     J->>E: run (Job-Thread)
-    E-->>J: Scanned, Progress
+    E-->>J: Scanning, Scanned, Progress
     E-->>J: Question (Konflikt)
     J->>I: fragen, falls nichts gemerkt ist
     I-->>J: Entscheidung (+ „für alle")

@@ -229,7 +229,7 @@ object Ukrainian extends Translation:
     i18n"Pause" -> "Призупинити",
     i18n"Resume" -> "Продовжити",
     i18n"Cancel active jobs and quit?" -> "Скасувати активні завдання й вийти?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent} %",
+    i18n"$percent % · $done of $total entries" -> "{percent} % · {done} з {total|# елемента|# елементів|# елементів}",
     i18n"$time left" -> "залишилося {time}",
     i18n"skipped $count" -> "пропущено: {count}",
     i18n"$count entries to $target" -> "{count|# елемент|# елементи|# елементів} → {target}",

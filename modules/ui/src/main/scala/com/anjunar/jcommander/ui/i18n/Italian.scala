@@ -229,7 +229,7 @@ object Italian extends Translation:
     i18n"Pause" -> "Pausa",
     i18n"Resume" -> "Riprendi",
     i18n"Cancel active jobs and quit?" -> "Annullare le attività in corso e uscire?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent}%",
+    i18n"$percent % · $done of $total entries" -> "{percent}% · {done} di {total|# voce|# voci}",
     i18n"$time left" -> "{time} rimanenti",
     i18n"skipped $count" -> "{count|# saltata|# saltate}",
     i18n"$count entries to $target" -> "{count|# voce|# voci} in {target}",

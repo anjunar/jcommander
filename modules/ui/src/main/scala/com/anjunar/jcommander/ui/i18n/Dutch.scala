@@ -229,7 +229,7 @@ object Dutch extends Translation:
     i18n"Pause" -> "Pauzeren",
     i18n"Resume" -> "Hervatten",
     i18n"Cancel active jobs and quit?" -> "Lopende taken annuleren en afsluiten?",
-    i18n"$done / $total · $percent %" -> "{done} / {total} · {percent}%",
+    i18n"$percent % · $done of $total entries" -> "{percent}% · {done} van {total|# item|# items}",
     i18n"$time left" -> "nog {time}",
     i18n"skipped $count" -> "{count} overgeslagen",
     i18n"$count entries to $target" -> "{count|# item|# items} naar {target}",

@@ -41,6 +41,7 @@ final case class OperationOutcome(
 final class OperationJob private[core] (val request: OperationRequest) extends Job:
   private[core] val stateProperty = Property(JobState.Queued)
   private[core] val progressProperty = Property(OperationProgress())
+  private[core] val countedProperty = Property(OperationCount())
   private[core] val errorProperty = Property(Option.empty[VfsError])
   private[core] val token = new CancelToken
   private[core] val pauseLock = new AnyRef
@@ -51,6 +52,9 @@ final class OperationJob private[core] (val request: OperationRequest) extends J
   val state: ReadOnlyProperty[JobState] = stateProperty
   val progress: ReadOnlyProperty[OperationProgress] = progressProperty
   val error: ReadOnlyProperty[Option[VfsError]] = errorProperty
+
+  /** What the scan has found so far; `progress` has no totals before it is over. */
+  val counted: ReadOnlyProperty[OperationCount] = countedProperty
 
   /** What the job did that can be taken back, also when it was cancelled or failed half-way; set when it ended. */
   def outcome: OperationOutcome = outcomeValue
@@ -174,6 +178,7 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
     val trashed = Vector.newBuilder[(Location, Instant)]
     val control = new JobControl(job)
     var latest = OperationProgress()
+    var counted = OperationCount()
     var lastPublish = 0L
 
     def phase(state: JobState): Unit = appThread.execute { () =>
@@ -187,13 +192,22 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
       if force || now - lastPublish >= 80_000_000L then
         lastPublish = now
         val snapshot = latest
-        appThread.execute(() => job.progressProperty.set(snapshot))
+        val found = counted
+        appThread.execute { () =>
+          Property.batch {
+            job.countedProperty.set(found)
+            job.progressProperty.set(snapshot)
+          }
+        }
 
     val (status, error) =
       try
         control.checkpoint()
         phase(JobState.Scanning)
         engine.run(job.request, {
+          case OperationEvent.Scanning(count) =>
+            counted = count
+            publishProgress(force = false)
           case OperationEvent.Scanned(items, bytes) =>
             latest = latest.copy(totalItems = items, totalBytes = bytes)
             publishProgress(force = true)
@@ -219,6 +233,7 @@ class DefaultJobManager(appThread: AppThread, interaction: Interaction, changes:
     live.remove(job)
     appThread.execute { () =>
       Property.batch {
+        job.countedProperty.set(counted)
         job.progressProperty.set(latest)
         job.errorProperty.set(error)
         job.stateProperty.set(status)
