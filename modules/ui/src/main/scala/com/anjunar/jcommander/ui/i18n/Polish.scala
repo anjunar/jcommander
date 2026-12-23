@@ -627,8 +627,6 @@ object Polish extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Nie można zapisywać skompresowanych archiwów tar",
     i18n"The archive is encrypted. Open it to enter the password." -> "Archiwum jest zaszyfrowane. Otwórz je, aby podać hasło.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} jest zaszyfrowany. Otwórz go, aby podać hasło.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Nie można otwierać zaszyfrowanych archiwów 7z",
-    i18n"Encrypted 7z entries cannot be read" -> "Nie można odczytać zaszyfrowanych elementów 7z",
     i18n"Links cannot be copied here" -> "Tutaj nie można kopiować dowiązań",
     i18n"Special files such as devices and pipes cannot be copied" -> "Nie można kopiować plików specjalnych, takich jak urządzenia i potoki",
     i18n"Not possible through a link to a folder" -> "Niemożliwe przez dowiązanie do folderu",

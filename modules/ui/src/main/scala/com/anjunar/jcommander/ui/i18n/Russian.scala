@@ -627,8 +627,6 @@ object Russian extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Сжатые tar-архивы нельзя записывать",
     i18n"The archive is encrypted. Open it to enter the password." -> "Архив зашифрован. Откройте его, чтобы ввести пароль.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} зашифрован. Откройте его, чтобы ввести пароль.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Зашифрованные 7z-архивы нельзя открыть",
-    i18n"Encrypted 7z entries cannot be read" -> "Зашифрованные элементы 7z нельзя прочитать",
     i18n"Links cannot be copied here" -> "Ссылки здесь нельзя копировать",
     i18n"Special files such as devices and pipes cannot be copied" -> "Специальные файлы, такие как устройства и каналы, нельзя копировать",
     i18n"Not possible through a link to a folder" -> "Невозможно через ссылку на папку",

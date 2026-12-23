@@ -11,7 +11,9 @@ import com.anjunar.jcommander.spi.testkit.ScriptedInteraction
 
 import ArchiveTestSupport.*
 
-/** Encrypted RAR archives, made by RAR for the tests of the `rar` module. */
+/** Encrypted archives: RAR, made by RAR for the tests of the `rar` module, and ZIP and 7z, made by 7-Zip,
+  * Info-ZIP and pyzipper.
+  */
 final class ArchivePasswordSpec extends AnyFunSuite:
   given Cancel = Cancel.Uncancelled
 
@@ -20,9 +22,10 @@ final class ArchivePasswordSpec extends AnyFunSuite:
     passwords.foreach(p => interaction.secretAnswers.enqueue(SecretAnswer(p.toCharArray, remember = false)))
     interaction
 
-  private def copyOf(dir: Path, name: String): Path =
-    Using.resource(getClass.getResourceAsStream(s"/rars/$name"))(in => Files.copy(in, dir.resolve("locked.rar")))
-    dir.resolve("locked.rar")
+  private def copyOf(dir: Path, name: String, folder: String = "rars"): Path =
+    val target = dir.resolve("locked." + name.split('.').last)
+    Using.resource(getClass.getResourceAsStream(s"/$folder/$name"))(in => Files.copy(in, target))
+    target
 
   private def fileIn(session: VfsSession): VfsPath =
     def find(dir: VfsPath): Option[VfsPath] =
@@ -98,4 +101,96 @@ final class ArchivePasswordSpec extends AnyFunSuite:
         assert(read(s, path) > 0)
         assert(read(s, path)(using unattended) > 0)
       }
+    }
+
+  private val text = (0 until 200).map(i => s"line $i of the text\n").mkString
+
+  private def textOf(session: VfsSession, path: String)(using Cancel): String =
+    val target = path.split('/').foldLeft(VfsPath.Root)(_ / _)
+    new String(Using.resource(session.read(target))(_.readAllBytes(Int.MaxValue)), "UTF-8")
+
+  private val made = Seq(
+    "aes256.zip", "aes128.zip", "aes-stored.zip", "bzip2.zip", "crypto.zip", "deflate64.zip", "info-zip.zip", "info-zip-stored.zip",
+    "content-lzma2.7z", "lzma1.7z", "stored.7z", "blocks.7z"
+  )
+
+  test("ZIP and 7z: reading asks for the password once, and the content is right"):
+    made.foreach { name =>
+      withTempDir { dir =>
+        val interaction = answers("wrong", "geheim")
+        val f           = fixture(dir, interaction)
+        Using.resource(f.provider.open(f.root(copyOf(dir, name, "encrypted")))) { s =>
+          assert(interaction.secretRequests.isEmpty, name)
+          assert(!s.capabilities.contains(VfsCapability.Write), name)
+          assert(textOf(s, "docs/text.txt") == text, name)
+          assert(read(s, VfsPath.Root / "docs" / "noise.bin") == 700, name)
+          assert(textOf(s, "docs/empty.txt") == "", name)
+          assert(textOf(s, "docs/text.txt") == text, name)
+          assert(interaction.secretRequests.map(_.failedBefore) == Seq(false, true), name)
+        }
+      }
+    }
+
+  test("ZIP written as a stream: the check byte comes from the time"):
+    withTempDir { dir =>
+      val f = fixture(dir, answers("wrong", "geheim"))
+      Using.resource(f.provider.open(f.root(copyOf(dir, "info-zip-stream.zip", "encrypted")))) { s =>
+        assert(textOf(s, "docs/text.txt") == text)
+      }
+    }
+
+  test("7z with encrypted names: the password is asked on opening"):
+    withTempDir { dir =>
+      val interaction = answers("wrong", "geheim")
+      val f           = fixture(dir, interaction)
+      Using.resource(f.provider.open(f.root(copyOf(dir, "names.7z", "encrypted")))) { s =>
+        assert(interaction.secretRequests.size == 2)
+        assert(!s.capabilities.contains(VfsCapability.Write))
+        assert(textOf(s, "docs/text.txt") == text)
+        assert(interaction.secretRequests.size == 2)
+      }
+    }
+
+  test("ZIP and 7z: entries can have different passwords or none"):
+    Seq("two-passwords.zip", "two-passwords.7z").foreach { name =>
+      withTempDir { dir =>
+        val interaction = answers("first", "second")
+        val f           = fixture(dir, interaction)
+        Using.resource(f.provider.open(f.root(copyOf(dir, name, "encrypted")))) { s =>
+          assert(!s.capabilities.contains(VfsCapability.Write), name)
+          assert(textOf(s, "plain.txt") == "plain\n", name)
+          assert(interaction.secretRequests.isEmpty, name)
+          assert(textOf(s, "one.txt") == "one\n", name)
+          assert(textOf(s, "two.txt") == "two\n", name)
+          assert(textOf(s, "one.txt") == "one\n", name)
+          assert(interaction.secretRequests.size == 2, name)
+        }
+      }
+    }
+
+  test("ZIP: a password with umlauts fits in UTF-8 and in the Windows code page"):
+    Seq("umlaut-utf8.zip", "umlaut-cp1252.zip").foreach { name =>
+      withTempDir { dir =>
+        val f = fixture(dir, answers("schl\u00fcssel"))
+        Using.resource(f.provider.open(f.root(copyOf(dir, name, "encrypted"))))(s => assert(textOf(s, "one.txt") == "one\n", name))
+      }
+    }
+
+  test("ZIP: changed data does not pass the authentication code"):
+    withTempDir { dir =>
+      val file  = copyOf(dir, "aes-stored.zip", "encrypted")
+      val bytes = Files.readAllBytes(file)
+      // The text, stored without compression, takes up most of the archive.
+      bytes(2500) = (bytes(2500) ^ 1).toByte
+      Files.write(file, bytes)
+      val f = fixture(dir, answers("geheim"))
+      Using.resource(f.provider.open(f.root(file)))(s => assert(error(textOf(s, "docs/text.txt")).isInstanceOf[VfsError.IoFailure]))
+    }
+
+  test("7z layout: only encrypted archives are read-only"):
+    withTempDir { dir =>
+      val file = sevenZip(dir.resolve("plain.7z"), Seq(FileSpec("a.txt", "a"), DirSpec("d"), FileSpec("b.txt", "b")))
+      val layout = SevenZipLayout.read(file).get
+      assert(layout.blocks.forall(!_.encrypted))
+      assert(layout.blockOf.count(_ >= 0) == 2)
     }

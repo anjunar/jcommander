@@ -627,8 +627,6 @@ object French extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Les archives tar compressées ne peuvent pas être écrites",
     i18n"The archive is encrypted. Open it to enter the password." -> "L’archive est chiffrée. Ouvrez-la pour saisir le mot de passe.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} est chiffré. Ouvrez-le pour saisir le mot de passe.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Les archives 7z chiffrées ne peuvent pas être ouvertes",
-    i18n"Encrypted 7z entries cannot be read" -> "Les entrées 7z chiffrées ne peuvent pas être lues",
     i18n"Links cannot be copied here" -> "Les liens ne peuvent pas être copiés ici",
     i18n"Special files such as devices and pipes cannot be copied" -> "Les fichiers spéciaux comme les périphériques et les tubes ne peuvent pas être copiés",
     i18n"Not possible through a link to a folder" -> "Impossible via un lien vers un dossier",

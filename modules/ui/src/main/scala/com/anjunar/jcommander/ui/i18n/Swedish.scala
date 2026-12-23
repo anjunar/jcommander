@@ -627,8 +627,6 @@ object Swedish extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Komprimerade tar-arkiv kan inte skrivas",
     i18n"The archive is encrypted. Open it to enter the password." -> "Arkivet är krypterat. Öppna det för att ange lösenordet.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} är krypterad. Öppna den för att ange lösenordet.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Krypterade 7z-arkiv kan inte öppnas",
-    i18n"Encrypted 7z entries cannot be read" -> "Krypterade 7z-poster kan inte läsas",
     i18n"Links cannot be copied here" -> "Länkar kan inte kopieras här",
     i18n"Special files such as devices and pipes cannot be copied" -> "Specialfiler som enheter och pipes kan inte kopieras",
     i18n"Not possible through a link to a folder" -> "Inte möjligt via en länk till en mapp",

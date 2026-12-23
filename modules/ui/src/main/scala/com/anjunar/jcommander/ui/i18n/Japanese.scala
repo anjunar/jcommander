@@ -627,8 +627,6 @@ object Japanese extends Translation:
     i18n"Compressed tar archives cannot be written" -> "圧縮された tar アーカイブは書き込めません",
     i18n"The archive is encrypted. Open it to enter the password." -> "このアーカイブは暗号化されています。開くとパスワードを入力できます。",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} は暗号化されています。開くとパスワードを入力できます。",
-    i18n"Encrypted 7z archives cannot be opened" -> "暗号化された 7z アーカイブは開けません",
-    i18n"Encrypted 7z entries cannot be read" -> "暗号化された 7z の項目は読み込めません",
     i18n"Links cannot be copied here" -> "ここではリンクをコピーできません",
     i18n"Special files such as devices and pipes cannot be copied" -> "デバイスやパイプなどの特殊ファイルはコピーできません",
     i18n"Not possible through a link to a folder" -> "フォルダーへのリンク経由ではできません",

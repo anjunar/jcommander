@@ -638,8 +638,6 @@ object German extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Komprimierte Tar-Archive können nicht geschrieben werden",
     i18n"The archive is encrypted. Open it to enter the password." -> "Das Archiv ist verschlüsselt. Beim Öffnen wird das Passwort abgefragt.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} ist verschlüsselt. Beim Öffnen wird das Passwort abgefragt.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Verschlüsselte 7z-Archive können nicht geöffnet werden",
-    i18n"Encrypted 7z entries cannot be read" -> "Verschlüsselte 7z-Einträge können nicht gelesen werden",
     i18n"Links cannot be copied here" -> "Verknüpfungen können hier nicht kopiert werden",
     i18n"Special files such as devices and pipes cannot be copied" -> "Spezialdateien wie Geräte und Pipes können nicht kopiert werden",
     i18n"Not possible through a link to a folder" -> "Über eine Verknüpfung zu einem Ordner nicht möglich",

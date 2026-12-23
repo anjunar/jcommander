@@ -627,8 +627,6 @@ object Spanish extends Translation:
     i18n"Compressed tar archives cannot be written" -> "No se pueden escribir archivos tar comprimidos",
     i18n"The archive is encrypted. Open it to enter the password." -> "El archivo comprimido está cifrado. Ábralo para introducir la contraseña.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} está cifrado. Ábralo para introducir la contraseña.",
-    i18n"Encrypted 7z archives cannot be opened" -> "No se pueden abrir archivos 7z cifrados",
-    i18n"Encrypted 7z entries cannot be read" -> "No se pueden leer entradas 7z cifradas",
     i18n"Links cannot be copied here" -> "Aquí no se pueden copiar enlaces",
     i18n"Special files such as devices and pipes cannot be copied" -> "No se pueden copiar archivos especiales como dispositivos y tuberías",
     i18n"Not possible through a link to a folder" -> "No es posible a través de un enlace a una carpeta",

@@ -627,8 +627,6 @@ object Dutch extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Gecomprimeerde tar-archieven kunnen niet worden geschreven",
     i18n"The archive is encrypted. Open it to enter the password." -> "Het archief is versleuteld. Open het om het wachtwoord in te voeren.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} is versleuteld. Open het om het wachtwoord in te voeren.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Versleutelde 7z-archieven kunnen niet worden geopend",
-    i18n"Encrypted 7z entries cannot be read" -> "Versleutelde 7z-items kunnen niet worden gelezen",
     i18n"Links cannot be copied here" -> "Koppelingen kunnen hier niet worden gekopieerd",
     i18n"Special files such as devices and pipes cannot be copied" -> "Speciale bestanden zoals apparaten en pipes kunnen niet worden gekopieerd",
     i18n"Not possible through a link to a folder" -> "Niet mogelijk via een koppeling naar een map",

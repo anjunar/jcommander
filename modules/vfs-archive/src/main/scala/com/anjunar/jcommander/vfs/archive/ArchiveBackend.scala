@@ -80,9 +80,6 @@ trait ArchiveHandle extends AutoCloseable:
   /** Whether some entries of this format can be read with `openRandom`. */
   def randomAccess: Boolean = false
 
-  /** Whether `open` can read encrypted entries, given a password. */
-  def decrypts: Boolean = false
-
   /** Whether [[rewrite]] is implemented for this archive. */
   def canWrite: Boolean = false
 

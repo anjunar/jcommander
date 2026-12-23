@@ -627,8 +627,6 @@ object Turkish extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Sıkıştırılmış tar arşivleri yazılamaz",
     i18n"The archive is encrypted. Open it to enter the password." -> "Arşiv şifreli. Parolayı girmek için arşivi açın.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} şifreli. Parolayı girmek için açın.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Şifreli 7z arşivleri açılamaz",
-    i18n"Encrypted 7z entries cannot be read" -> "Şifreli 7z öğeleri okunamaz",
     i18n"Links cannot be copied here" -> "Bağlantılar burada kopyalanamaz",
     i18n"Special files such as devices and pipes cannot be copied" -> "Aygıtlar ve kanallar gibi özel dosyalar kopyalanamaz",
     i18n"Not possible through a link to a folder" -> "Bir klasöre giden bağlantı üzerinden mümkün değil",

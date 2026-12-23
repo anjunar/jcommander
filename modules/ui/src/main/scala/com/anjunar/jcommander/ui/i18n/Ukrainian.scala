@@ -627,8 +627,6 @@ object Ukrainian extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Стиснені tar-архіви не можна записувати",
     i18n"The archive is encrypted. Open it to enter the password." -> "Архів зашифровано. Відкрийте його, щоб ввести пароль.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} зашифровано. Відкрийте його, щоб ввести пароль.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Зашифровані 7z-архіви не можна відкрити",
-    i18n"Encrypted 7z entries cannot be read" -> "Зашифровані елементи 7z не можна прочитати",
     i18n"Links cannot be copied here" -> "Посилання тут не можна копіювати",
     i18n"Special files such as devices and pipes cannot be copied" -> "Спеціальні файли, як-от пристрої та канали, не можна копіювати",
     i18n"Not possible through a link to a folder" -> "Неможливо через посилання на папку",

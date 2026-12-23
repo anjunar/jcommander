@@ -66,8 +66,6 @@ class RarArchiveBackend extends ArchiveBackend:
         }
       }
 
-    override def decrypts: Boolean = true
-
     override def items(using Cancel): Iterator[ArchiveItem] =
       archive.entries.iterator.zipWithIndex.map { (entry, id) =>
         summon[Cancel].check()

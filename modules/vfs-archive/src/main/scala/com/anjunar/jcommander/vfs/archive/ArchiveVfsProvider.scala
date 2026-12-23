@@ -229,7 +229,6 @@ class ArchiveVfsProvider(
         case NodeContent.Original(item) =>
           val g = gen.get
           try
-            if item.encrypted && !g.handle.decrypts then throw VfsException(VfsError.Unsupported(s"encrypted entry ${target(path)}"))
             val in = mapped(g.handle.open(item))
             new ArchiveIo.StreamReadChannel(in, target(path), () => g.release())
           catch

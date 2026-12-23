@@ -59,6 +59,20 @@ object ArchiveIo:
       n = in.read(buf)
     total
 
+  /** How much of packed data has to be unpacked to be sure that it was decrypted with the right password. */
+  val ProbeSize: Long = 256 * 1024
+
+  /** Reads at most about `limit` bytes to see whether the data is intact, and returns how many it were. */
+  def probe(in: InputStream, limit: Long)(using Cancel): Long =
+    val buf   = new Array[Byte](BufferSize)
+    var total = 0L
+    var n     = 0
+    while n >= 0 && total < limit do
+      summon[Cancel].check()
+      n = in.read(buf)
+      if n > 0 then total += n
+    total
+
   /** `ReadChannel` over an `InputStream`; `onClose` runs once after the stream is closed. */
   final class StreamReadChannel(in: InputStream, target: String, onClose: () => Unit = () => ()) extends ReadChannel:
     private var closed = false

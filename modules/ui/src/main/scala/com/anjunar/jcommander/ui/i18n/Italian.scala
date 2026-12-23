@@ -627,8 +627,6 @@ object Italian extends Translation:
     i18n"Compressed tar archives cannot be written" -> "Gli archivi tar compressi non possono essere scritti",
     i18n"The archive is encrypted. Open it to enter the password." -> "L’archivio è crittografato. Aprilo per inserire la password.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name} è crittografato. Aprilo per inserire la password.",
-    i18n"Encrypted 7z archives cannot be opened" -> "Gli archivi 7z crittografati non possono essere aperti",
-    i18n"Encrypted 7z entries cannot be read" -> "Le voci 7z crittografate non possono essere lette",
     i18n"Links cannot be copied here" -> "Qui i collegamenti non possono essere copiati",
     i18n"Special files such as devices and pipes cannot be copied" -> "I file speciali come dispositivi e pipe non possono essere copiati",
     i18n"Not possible through a link to a folder" -> "Non possibile tramite un collegamento a una cartella",

@@ -247,8 +247,6 @@ object Texts:
       case "write archive"                     => i18n"Archives of this format cannot be written"
       case "write compressed tar"              => i18n"Compressed tar archives cannot be written"
       case "password of the archive"           => i18n"The archive is encrypted. Open it to enter the password."
-      case "encrypted 7z archive"              => i18n"Encrypted 7z archives cannot be opened"
-      case "encrypted 7z entry"                => i18n"Encrypted 7z entries cannot be read"
       case "copy link" | "copy directory link" => i18n"Links cannot be copied here"
       case "copy special file"                 => i18n"Special files such as devices and pipes cannot be copied"
       case "operation through a directory link" => i18n"Not possible through a link to a folder"

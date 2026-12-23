@@ -627,8 +627,6 @@ object Korean extends Translation:
     i18n"Compressed tar archives cannot be written" -> "압축된 tar 파일은 쓸 수 없습니다",
     i18n"The archive is encrypted. Open it to enter the password." -> "압축 파일이 암호화되어 있습니다. 열면 암호를 입력할 수 있습니다.",
     i18n"$name is encrypted. Open it to enter the password." -> "{name}은(는) 암호화되어 있습니다. 열면 암호를 입력할 수 있습니다.",
-    i18n"Encrypted 7z archives cannot be opened" -> "암호화된 7z 파일은 열 수 없습니다",
-    i18n"Encrypted 7z entries cannot be read" -> "암호화된 7z 항목은 읽을 수 없습니다",
     i18n"Links cannot be copied here" -> "여기서는 링크를 복사할 수 없습니다",
     i18n"Special files such as devices and pipes cannot be copied" -> "장치나 파이프 같은 특수 파일은 복사할 수 없습니다",
     i18n"Not possible through a link to a folder" -> "폴더에 대한 링크를 통해서는 할 수 없습니다",
