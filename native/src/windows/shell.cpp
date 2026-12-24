@@ -15,6 +15,8 @@ struct jcn_shell_op {
     std::mutex lock;
     std::condition_variable changed;
     std::atomic<bool> cancelled{false};
+    std::atomic<uint32_t> entries{0};
+    std::atomic<bool> moving{false};
     bool done = false;
     uint32_t status = ERROR_SUCCESS;
     std::thread worker;
@@ -27,7 +29,7 @@ using namespace jcn;
 // and Unadvise is called, so the reference count never frees it.
 class ProgressSink final : public IFileOperationProgressSink {
 public:
-    explicit ProgressSink(const std::atomic<bool>& cancelled) noexcept : cancelled_(cancelled) {}
+    explicit ProgressSink(jcn_shell_op& state) noexcept : state_(state) {}
 
     HRESULT failure() const noexcept { return failure_; }
 
@@ -58,27 +60,35 @@ public:
     IFACEMETHODIMP PostCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT result, IShellItem*) override {
         return record(result);
     }
-    IFACEMETHODIMP PreDeleteItem(DWORD, IShellItem*) override { return proceed(); }
+    IFACEMETHODIMP PreDeleteItem(DWORD, IShellItem*) override {
+        state_.moving = true;
+        return proceed();
+    }
     IFACEMETHODIMP PostDeleteItem(DWORD, IShellItem*, HRESULT result, IShellItem*) override { return record(result); }
     IFACEMETHODIMP PreNewItem(DWORD, IShellItem*, LPCWSTR) override { return proceed(); }
     IFACEMETHODIMP PostNewItem(DWORD, IShellItem*, LPCWSTR, LPCWSTR, DWORD, HRESULT result, IShellItem*) override {
         return record(result);
     }
-    IFACEMETHODIMP UpdateProgress(UINT, UINT) override { return proceed(); }
+    // Comes once for every entry found, with a total of 0 until the search is over. The totals themselves are of
+    // no use: a folder goes from 0 to all of them in one step.
+    IFACEMETHODIMP UpdateProgress(UINT, UINT) override {
+        if (!state_.moving) ++state_.entries;
+        return proceed();
+    }
     IFACEMETHODIMP ResetTimer() override { return S_OK; }
     IFACEMETHODIMP PauseTimer() override { return S_OK; }
     IFACEMETHODIMP ResumeTimer() override { return S_OK; }
 
 private:
     HRESULT proceed() const noexcept {
-        return cancelled_.load() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
+        return state_.cancelled.load() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
     }
     HRESULT record(HRESULT result) noexcept {
         if (FAILED(result) && SUCCEEDED(failure_)) failure_ = result;
         return proceed();
     }
 
-    const std::atomic<bool>& cancelled_;
+    jcn_shell_op& state_;
     std::atomic<ULONG> references_{1};
     HRESULT failure_ = S_OK;
 };
@@ -99,7 +109,7 @@ uint32_t shell_item(const std::wstring& path, ComPtr<IShellItem>& item) {
     return status_of(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item)));
 }
 
-uint32_t perform(const std::atomic<bool>& cancelled, uint32_t kind, const std::vector<std::wstring>& items,
+uint32_t perform(jcn_shell_op& state, uint32_t kind, const std::vector<std::wstring>& items,
     const std::wstring& target, HWND owner) {
     if (kind == JCN_SHELL_TRASH) {
         for (const auto& path : items) {
@@ -124,7 +134,7 @@ uint32_t perform(const std::atomic<bool>& cancelled, uint32_t kind, const std::v
     if (auto status = status_of(operation->SetOperationFlags(flags)); status != ERROR_SUCCESS) return status;
     if (auto status = status_of(operation->SetOwnerWindow(owner)); status != ERROR_SUCCESS) return status;
 
-    ProgressSink sink(cancelled);
+    ProgressSink sink(state);
     DWORD cookie = 0;
     if (auto status = status_of(operation->Advise(&sink, &cookie)); status != ERROR_SUCCESS) return status;
 
@@ -190,10 +200,11 @@ uint32_t perform(const std::atomic<bool>& cancelled, uint32_t kind, const std::v
         const HRESULT performed = operation->PerformOperations();
         BOOL aborted = FALSE;
         operation->GetAnyOperationsAborted(&aborted);
-        if (cancelled.load()) status = ERROR_CANCELLED;
-        else if (FAILED(performed)) status = status_of(performed);
+        if (FAILED(performed)) status = status_of(performed);
         else if (FAILED(sink.failure())) status = status_of(sink.failure());
         else if (aborted) status = ERROR_CANCELLED;
+        // A cancellation that came too late changes nothing: the operation is complete.
+        if (status != ERROR_SUCCESS && state.cancelled.load()) status = ERROR_CANCELLED;
     }
     operation->Unadvise(cookie);
     return status;
@@ -365,7 +376,7 @@ uint32_t jcn_shell_op_open(uint32_t kind, const uint16_t* items, const uint16_t*
             const uint32_t status = guarded([&]() -> uint32_t {
                 StaThread apartment(L"jcommander-shell-operation");
                 return apartment.run([&](HWND owner) {
-                    return perform(state->cancelled, kind, paths, destination, owner);
+                    return perform(*state, kind, paths, destination, owner);
                 });
             });
             {
@@ -387,6 +398,13 @@ uint32_t jcn_shell_op_poll(jcn_shell_op* op, uint32_t timeout_ms, uint32_t cance
     op->changed.wait_for(guard, std::chrono::milliseconds(timeout_ms), [&] { return op->done; });
     *done = op->done ? 1u : 0u;
     *status = op->status;
+    return ERROR_SUCCESS;
+}
+
+uint32_t jcn_shell_op_progress(jcn_shell_op* op, uint32_t* entries, uint32_t* moving) {
+    if (!op || !entries || !moving) return ERROR_INVALID_PARAMETER;
+    *entries = op->entries.load();
+    *moving = op->moving.load() ? 1u : 0u;
     return ERROR_SUCCESS;
 }
 

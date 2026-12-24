@@ -1,16 +1,16 @@
 package com.anjunar.jcommander.app
 
 import java.nio.file.{Files, Path}
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Using}
 
 import org.scalatest.funsuite.AnyFunSuite
 
-import com.anjunar.jcommander.core.{DefaultJobManager, DefaultVfsChangeBus, JobState, MountManager, StreamOperationEngine}
+import com.anjunar.jcommander.core.{DefaultJobManager, DefaultVfsChangeBus, JobState, MountManager, OperationJob, StreamOperationEngine}
 import com.anjunar.jcommander.domain.*
 import com.anjunar.jcommander.platform.portable.PortableTrashService
-import com.anjunar.jcommander.spi.{OperationControl, OperationEvent, VfsSession}
+import com.anjunar.jcommander.spi.{OperationControl, OperationEngine, OperationEvent, TrashService, VfsSession}
 import com.anjunar.jcommander.spi.testkit.{ManualAppThread, ScriptedInteraction}
 import com.anjunar.jcommander.vfs.local.LocalVfsProvider
 
@@ -188,6 +188,135 @@ final class FileOperationsSpec extends AnyFunSuite:
         assert(interaction.operationQuestions.size == 1)
         assert(sources.forall(source => Files.readString(destination.resolve(source.name)) == "new"))
       finally manager.close()
+    }
+
+  test("the scan counts files and folders while it runs, and the job keeps the count"):
+    withFiles { (base, engine) =>
+      val source = Files.createDirectories(base.resolve("source").resolve("deep")).getParent
+      Files.writeString(source.resolve("a.txt"), "a")
+      Files.writeString(source.resolve("deep").resolve("b.txt"), "bb")
+      val destination = Files.createDirectory(base.resolve("destination"))
+      val control = new Control(question => fail(s"Unexpected operation question: $question"))
+      Seq(
+        OperationRequest.Transfer(Vector(loc(source)), loc(destination), move = false),
+        OperationRequest.Transfer(Vector(loc(source)), loc(destination), move = true, Some("moved")),
+        OperationRequest.Remove(Vector(loc(destination.resolve("moved"))), trash = false)
+      ).foreach { request =>
+        val events = Vector.newBuilder[OperationEvent]
+        engine.run(request, events += _, control)
+        val (scan, rest) = events.result().span {
+          case OperationEvent.Scanning(_) => true
+          case _                          => false
+        }
+        val counts = scan.collect { case OperationEvent.Scanning(count) => count }
+        assert(counts.map(count => count.files + count.folders) == Vector(1L, 2L, 3L, 4L))
+        assert(counts.last == OperationCount(files = 2L, folders = 2L, bytes = 3L))
+        assert(rest.head == OperationEvent.Scanned(4L, 3L))
+      }
+
+      val appThread = new ManualAppThread
+      val manager = new DefaultJobManager(appThread, new ScriptedInteraction, new DefaultVfsChangeBus(appThread))
+      try
+        manager.enqueue(OperationRequest.Remove(Vector(loc(destination)), trash = false), engine)
+        val job = manager.jobs(0).asInstanceOf[OperationJob]
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while job.state.get.active && System.nanoTime() < deadline do
+          appThread.runAll()
+          if job.state.get.active then Thread.sleep(10)
+        assert(job.state.get == JobState.Finished)
+        assert(job.counted.get == OperationCount(files = 2L, folders = 3L, bytes = 3L))
+      finally manager.close()
+    }
+
+  test("cancelling a deletion stops it at once, during the scan and while it deletes"):
+    withFiles { (base, engine) =>
+      def cancelAt(name: String)(reached: OperationEvent => Boolean): (Path, OperationJob) =
+        val folder = Files.createDirectory(base.resolve(name))
+        (1 to 20).foreach(i => Files.writeString(folder.resolve(s"$i.txt"), "x"))
+        val atEvent = new CountDownLatch(1)
+        val goOn = new CountDownLatch(1)
+        // Holds the deletion at the event until the job is cancelled.
+        val held = new OperationEngine:
+          override def supports(request: OperationRequest): Option[Int] = Some(0)
+          override def run(request: OperationRequest, emit: OperationEvent => Unit, control: OperationControl): Unit =
+            engine.run(request, { event =>
+              emit(event)
+              if atEvent.getCount > 0 && reached(event) then
+                atEvent.countDown()
+                goOn.await(5, TimeUnit.SECONDS)
+            }, control)
+        val appThread = new ManualAppThread
+        val manager = new DefaultJobManager(appThread, new ScriptedInteraction, new DefaultVfsChangeBus(appThread))
+        try
+          manager.enqueue(OperationRequest.Remove(Vector(loc(folder)), trash = false), held)
+          val job = manager.jobs(0).asInstanceOf[OperationJob]
+          assert(atEvent.await(5, TimeUnit.SECONDS))
+          appThread.runAll()
+          manager.cancel(job)
+          goOn.countDown()
+          val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+          while job.state.get.active && System.nanoTime() < deadline do
+            appThread.runAll()
+            if job.state.get.active then Thread.sleep(10)
+          assert(job.state.get == JobState.Cancelled)
+          folder -> job
+        finally manager.close()
+
+      def left(folder: Path): Long = Using.resource(Files.list(folder))(_.count())
+
+      val (scanned, scanJob) = cancelAt("scan") {
+        case OperationEvent.Scanning(count) => count.files == 3L
+        case _                              => false
+      }
+      assert(left(scanned) == 20L)
+      assert(scanJob.counted.get.files == 3L)
+
+      var deleted = 0
+      val (half, deleteJob) = cancelAt("delete") {
+        case OperationEvent.Changed(_) =>
+          deleted += 1
+          deleted == 5
+        case _ => false
+      }
+      assert(left(half) == 15L)
+      assert(deleteJob.progress.get.itemsDone <= 5L)
+    }
+
+  test("a trash that tells how far it is moves the progress of a folder, and a cancellation reaches it"):
+    withFiles { (base, _) =>
+      val folder = Files.createDirectory(base.resolve("folder"))
+      (1 to 9).foreach(i => Files.writeString(folder.resolve(s"$i.txt"), "1234567890"))
+      val control = new Control(question => fail(s"Unexpected operation question: $question"))
+      val local = new LocalVfsProvider
+      val mounts = new MountManager:
+        override def withSession[A](root: RootRef)(use: VfsSession => A)(using Cancel): A =
+          Using.resource(local.open(root))(use)
+        override def close(): Unit = ()
+      val trash = new TrashService:
+        override def supported: Boolean = true
+        override def moveToTrash(path: Path): Unit = fail("The trash was not asked for its progress")
+        override def moveToTrash(path: Path, progress: TrashProgress => Unit)(using cancel: Cancel): Unit =
+          progress(TrashProgress.Checking(5L))
+          progress(TrashProgress.Moving)
+          cancel.check()
+      val engine = new StreamOperationEngine(mounts, trash)
+      val request = OperationRequest.Remove(Vector(loc(folder)), trash = true)
+
+      val seen = Vector.newBuilder[(Long, Option[TrashProgress])]
+      engine.run(request, {
+        case OperationEvent.Progress(value) => seen += value.itemsDone -> value.trash
+        case _                              => ()
+      }, control)
+      assert(seen.result() == Vector(5L -> Some(TrashProgress.Checking(5L)), 10L -> Some(TrashProgress.Moving), 10L -> None))
+
+      val stopped = intercept[VfsException] {
+        engine.run(request, {
+          case OperationEvent.Progress(_) => control.stopped = true
+          case OperationEvent.Trashed(_, _) => fail("A cancelled entry is not in the trash")
+          case _ => ()
+        }, control)
+      }
+      assert(stopped.error == VfsError.Cancelled)
     }
 
   test("a transfer cannot copy a directory into its own subtree"):

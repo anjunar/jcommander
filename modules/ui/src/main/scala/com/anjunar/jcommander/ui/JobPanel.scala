@@ -8,7 +8,7 @@ import javafx.geometry.Pos
 import javafx.scene.layout.Priority
 
 import com.anjunar.jcommander.core.{JobManager, JobState, OperationJob, SearchJob}
-import com.anjunar.jcommander.domain.{OperationProgress, OperationRequest}
+import com.anjunar.jcommander.domain.{Message, OperationCount, OperationProgress, OperationRequest, TrashProgress}
 import com.anjunar.jcommander.presentation.RowFormatting
 import com.anjunar.scalaee.ui.javafx.fx.FxBridgeScope.given
 import com.anjunar.jcommander.ui.i18n.{Languages, Texts}
@@ -111,8 +111,11 @@ private object JobPanel:
       val snapshot = computed { (job.state(), job.progress()) }
       val metrics = computed {
         val (status, value) = snapshot()
-        val base            = metricsText(value, Languages.javaLocale(language.locale())).text()
-        meter.remaining(value, status == JobState.Running) match
+        val locale          = Languages.javaLocale(language.locale())
+        val base            = metricsText(job.request, status, job.counted(), value, locale)(_.text())
+        val (done, total)   = measure(job.request, value)
+        // How long the trash takes for its last step cannot be told.
+        meter.remaining(done, total, status == JobState.Running && value.trash.isEmpty) match
           case Some(seconds) =>
             val time = Texts.duration(seconds).text()
             s"$base · ${i18n"$time left".text()}"
@@ -124,7 +127,7 @@ private object JobPanel:
         progressBar() {
           addClass("job-meter")
           maxWidth = Double.MaxValue
-          progress = job.progress.asObservable.map[Double](value => fraction(value))
+          progress = computed { meterValue(job.request, job.state(), job.progress()) }.asObservable.map[Double](identity)
         }
         label(metrics) { addClass("job-metrics") }
       }
@@ -230,34 +233,75 @@ private object JobPanel:
     case OperationRequest.Relocate(moves, _) => i18n"Rename ${named("count", moves.size)} entries"
     case OperationRequest.Restore(entries)  => i18n"${named("count", entries.size)} entries back from the trash"
 
-  private def fraction(value: OperationProgress): Double =
-    if value.totalBytes > 0L && value.skipped == 0L then math.min(1.0, value.bytesDone.toDouble / value.totalBytes)
-    else if value.totalItems > 0L then math.min(1.0, (value.itemsDone + value.skipped).toDouble / value.totalItems)
-    else -1.0
+  /** Done and total of what a job is measured by: bytes, but entries when it deletes (the size of a file hardly
+    * matters there) or has no bytes.
+    */
+  private def measure(request: OperationRequest, value: OperationProgress): (Long, Long) =
+    val deletes = request match
+      case _: OperationRequest.Remove => true
+      case _                          => false
+    if value.totalBytes > 0L && !deletes then (value.bytesDone, value.totalBytes)
+    else (value.itemsDone + value.skipped, value.totalItems)
 
-  private def metricsText(value: OperationProgress, locale: Locale): RuntimeMessage =
-    val ratio = fraction(value)
-    val percent = if ratio < 0 then 0 else math.round(ratio * 100).toInt
+  private def fraction(request: OperationRequest, value: OperationProgress): Double =
+    // The bytes of skipped entries are unknown: then entries tell the share.
     val (done, total) =
-      if value.totalBytes > 0L then
-        (RowFormatting.formatBytes(value.bytesDone, locale), RowFormatting.formatBytes(value.totalBytes, locale))
-      else (value.itemsDone.toString, value.totalItems.toString)
-    i18n"$done / $total · $percent %"
+      if value.skipped > 0L then (value.itemsDone + value.skipped, value.totalItems) else measure(request, value)
+    if total > 0L then math.min(1.0, done.toDouble / total) else -1.0
 
-  /** Byte rate since the first running sample; the job model keeps no timestamps. */
+  /** What the meter shows. Without totals it moves on its own (-1), but only while the job is at work: a job cancelled
+    * or failed during its scan never gets totals, and its meter must stand still.
+    */
+  def meterValue(request: OperationRequest, state: JobState, value: OperationProgress): Double =
+    val working = state == JobState.Scanning || state == JobState.Running
+    val ratio   = fraction(request, value)
+    // The last step of a trash has no progress of its own.
+    if working && ratio >= 1.0 && value.trash.contains(TrashProgress.Moving) then -1.0
+    else if ratio >= 0.0 then ratio
+    else if working then -1.0
+    else if state == JobState.Finished then 1.0
+    else 0.0
+
+  /** The line below the meter: what the scan has found so far, then percentage, entries and bytes done. */
+  def metricsText(
+      request: OperationRequest,
+      state: JobState,
+      counted: OperationCount,
+      value: OperationProgress,
+      locale: Locale
+  )(resolve: RuntimeMessage => String): String =
+    def bytes(value: Long) = RowFormatting.formatBytes(value, locale)
+    if value.totalItems <= 0L then
+      if state == JobState.Queued then ""
+      else
+        val key  = if state.active then "info.counting" else "info.contents"
+        val text = resolve(Texts.of(Message.of(key, "files" -> counted.files, "folders" -> counted.folders)))
+        if counted.bytes > 0L then s"$text · ${bytes(counted.bytes)}" else text
+    else
+      val ratio = fraction(request, value)
+      // 100 % only when nothing is left.
+      val percent = if ratio >= 1.0 then 100 else math.min(99, math.round(ratio * 100).toInt)
+      val done    = value.itemsDone + value.skipped
+      val total   = value.totalItems
+      if value.trash.contains(TrashProgress.Moving) && state.active then return resolve(i18n"Moving to the trash …")
+      if value.trash.isDefined then return resolve(i18n"$percent % · $done of $total entries checked")
+      val text    = resolve(i18n"$percent % · $done of $total entries")
+      if value.totalBytes > 0L then s"$text · ${bytes(value.bytesDone)} / ${bytes(value.totalBytes)}" else text
+
+  /** Rate since the first running sample; the job model keeps no timestamps. */
   private final class RateMeter:
     private var start: Option[(Long, Long)] = None
 
-    def remaining(value: OperationProgress, running: Boolean): Option[Long] =
-      if !running || value.totalBytes <= 0L then None
+    def remaining(done: Long, total: Long, running: Boolean): Option[Long] =
+      if !running || total <= 0L then None
       else
         val now = System.nanoTime()
         start match
           case None =>
-            start = Some(now -> value.bytesDone)
+            start = Some(now -> done)
             None
-          case Some((startedAt, bytesAtStart)) =>
+          case Some((startedAt, doneAtStart)) =>
             val elapsed = (now - startedAt) / 1e9
-            val moved = value.bytesDone - bytesAtStart
+            val moved = done - doneAtStart
             if elapsed < 1.0 || moved <= 0L then None
-            else Some(math.ceil((value.totalBytes - value.bytesDone) / (moved / elapsed)).toLong)
+            else Some(math.ceil((total - done) / (moved / elapsed)).toLong)

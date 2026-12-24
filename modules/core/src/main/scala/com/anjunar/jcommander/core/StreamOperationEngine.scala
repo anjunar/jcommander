@@ -33,6 +33,7 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
   ):
     private given Cancel = control
     private var progress = OperationProgress()
+    private var counted = OperationCount()
     // Synchronizing has decided beforehand: a file found at the target is replaced, a folder merged.
     private var replaceFound = false
 
@@ -137,21 +138,32 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
       trees
 
     private def scan(location: Location, recursive: Boolean): Option[Tree] =
-      val scanned = recover(location) {
-        session(location) { provider =>
-          val entry = provider.operationEntry(location.path)
-          val children =
-            if recursive && entry.kind == EntryKind.Directory then
-              provider.list(location.path).flatten.map(e => OperationRequest.child(location, e.name)).toVector
-            else Vector.empty
-          entry -> children
+      recover(location)(session(location)(_.operationEntry(location.path))) match
+        case Some(entry) => grow(location, entry, recursive)
+        case None =>
+          skipped(location, 1)
+          None
+
+    /** The tree below `entry`. Folders are listed once and nothing is asked about a single entry again: with a
+      * request per entry, large folders took minutes to scan.
+      */
+    private def grow(location: Location, entry: Entry, recursive: Boolean): Option[Tree] =
+      control.checkpoint()
+      if recursive then count(entry)
+      if !recursive || entry.kind != EntryKind.Directory then Some(Tree(location, entry, Vector.empty, complete = true))
+      else
+        val listed = recover(location) {
+          session(location) { provider =>
+            provider.operationEntries(location.path).map(e => OperationRequest.child(location, e.name) -> e)
+          }
         }
-      }
-      if scanned.isEmpty then skipped(location, 1)
-      scanned.map { (entry, paths) =>
-        val children = paths.flatMap(scan(_, recursive))
-        Tree(location, entry, children, children.size == paths.size && children.forall(_.complete))
-      }
+        listed match
+          case Some(found) =>
+            val children = found.flatMap((child, childEntry) => grow(child, childEntry, recursive))
+            Some(Tree(location, entry, children, children.size == found.size && children.forall(_.complete)))
+          case None =>
+            skipped(location, 1)
+            None
 
     private def destination(tree: Tree, proposed: Location, mergeAllowed: Boolean = true): Option[Destination] =
       var target = proposed
@@ -379,7 +391,7 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
             val local = provider.localPath(location.path)
               .getOrElse(throw VfsException(VfsError.Unsupported("trash")))
             at = Instant.now()
-            trash.moveToTrash(local)
+            trash.moveToTrash(local, reportTrash(tree))
           }
         }.isDefined
       then
@@ -387,6 +399,16 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
         emit(OperationEvent.Trashed(location, at))
         completed(location, tree.items, tree.bytes)
       else skipped(location, tree.items)
+
+    private def reportTrash(tree: Tree)(step: TrashProgress): Unit =
+      val checked = step match
+        case TrashProgress.Checking(entries) => entries.min(tree.items)
+        case TrashProgress.Moving            => tree.items
+      emit(OperationEvent.Progress(progress.copy(
+        itemsDone = progress.itemsDone + checked,
+        current = Some(tree.location),
+        trash = Some(step)
+      )))
 
     /** Takes `location` back out of the trash: the newest entry of it trashed at `since` or later. */
     private def restore(location: Location, since: Instant): Unit =
@@ -439,6 +461,12 @@ class StreamOperationEngine(mounts: MountManager, trash: TrashService) extends O
       None
 
     private def abort(): Nothing = throw VfsException(VfsError.Cancelled)
+
+    private def count(entry: Entry): Unit =
+      counted =
+        if entry.kind == EntryKind.Directory then counted.copy(folders = counted.folders + 1)
+        else counted.copy(files = counted.files + 1, bytes = counted.bytes + entry.size.getOrElse(0L))
+      emit(OperationEvent.Scanning(counted))
 
     private def scanned(items: Long, bytes: Long): Unit =
       progress = progress.copy(totalItems = items, totalBytes = bytes)

@@ -11,7 +11,7 @@ import scala.util.Using
 
 import org.scalatest.funsuite.AnyFunSuite
 
-import com.anjunar.jcommander.domain.{VfsError, VfsException}
+import com.anjunar.jcommander.domain.{CancelToken, TrashProgress, VfsError, VfsException}
 import com.anjunar.jcommander.spi.{Availability, ElevatedOperation, TaskbarState}
 
 final class WindowsShellBackendsSpec extends AnyFunSuite:
@@ -143,7 +143,7 @@ final class WindowsShellBackendsSpec extends AnyFunSuite:
     withNative { library =>
       val trash = new ShellTrashService(library)
       assert(trash.probe() == Availability.Available && trash.supported && trash.restorable)
-      val directory = Files.createTempDirectory("jcommander-trash-")
+      val directory = Files.createTempDirectory("jcommander-trash-").toRealPath()
       val file = directory.resolve(s"papierkorb-${UUID.randomUUID()}.txt")
       try
         Files.writeString(file, "recycle me")
@@ -169,6 +169,31 @@ final class WindowsShellBackendsSpec extends AnyFunSuite:
       finally
         Files.deleteIfExists(file)
         Files.delete(directory)
+    }
+
+  test("the recycle bin counts the entries of a folder it checks, and a cancellation then leaves the folder whole"):
+    withNative { library =>
+      val trash = new ShellTrashService(library)
+      val directory = Files.createTempDirectory("jcommander-trash-").toRealPath()
+      val folder = Files.createDirectory(directory.resolve("folder"))
+      val files = 6000
+      def count(): Long = Using.resource(Files.walk(folder))(_.count())
+      try
+        (0 until files).foreach(i => Files.createFile(folder.resolve(s"$i.txt")))
+        val token = new CancelToken
+        val before = java.time.Instant.now()
+        val stopped = intercept[VfsException](trash.moveToTrash(folder, _ => token.cancel())(using token))
+        if stopped.error == VfsError.Cancelled then
+          assert(count() == files + 1L)
+          val steps = Vector.newBuilder[TrashProgress]
+          trash.moveToTrash(folder, steps += _)(using new CancelToken)
+          assert(!Files.exists(folder))
+          val counts = steps.result().collect { case TrashProgress.Checking(entries) => entries }
+          assert(counts.nonEmpty && counts == counts.sorted && counts.last <= files + 2L)
+          assert(trash.restore(folder, before))
+          assert(count() == files + 1L)
+        else info(s"No recycle bin on the temp drive: ${stopped.error}")
+      finally Using.resource(Files.walk(directory))(_.sorted(java.util.Comparator.reverseOrder()).forEach(Files.delete(_)))
     }
 
   test("shell links resolve to their target and other files are no links"):
