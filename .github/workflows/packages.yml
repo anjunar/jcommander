@@ -99,6 +99,15 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "The smoke test ended with $($run.ExitCode)" }
           scoop uninstall jcommander
 
+      # The runner's winget is older than the manifest schema: it only warns about it, and does not check against it.
+      - name: Update WinGet
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget --version
+          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
+          Repair-WinGetPackageManager -Latest -Force
+          winget --version
+
       - name: WinGet
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
