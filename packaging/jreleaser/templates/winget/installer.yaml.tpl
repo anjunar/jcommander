@@ -1,5 +1,5 @@
 # {{jreleaserCreationStamp}}
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: {{wingetPackageIdentifier}}
 PackageVersion: {{wingetPackageVersion}}
@@ -20,4 +20,4 @@ Installers:
     AppsAndFeaturesEntries:
       - UpgradeCode: '{ACFA7173-D705-4632-B907-5D90A1F1CAAF}'
 ManifestType: installer
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
